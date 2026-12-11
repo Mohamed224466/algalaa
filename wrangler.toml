@@ -5,4 +5,4 @@ pages_build_output_dir = "dist"
 [[d1_databases]]
 binding = "DB"
 database_name = "algalaa-db"
-database_id = "REPLACE_IN_CLOUDFLARE_DASHBOARD"
+database_id = "fbb2b720-9e6c-4dd2-abb6-395bc3731d6c"
