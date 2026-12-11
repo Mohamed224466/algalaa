@@ -14,11 +14,11 @@ export const ALLOWED_DATA_FILES = {
 };
 
 export function getDataStore() {
-  return getStore(DATA_STORE_NAME);
+  return getStore({ name: DATA_STORE_NAME, consistency: 'strong' });
 }
 
 export function getUploadsStore() {
-  return getStore(UPLOADS_STORE_NAME);
+  return getStore({ name: UPLOADS_STORE_NAME, consistency: 'strong' });
 }
 
 export function readStaticDataFile(fileName) {
