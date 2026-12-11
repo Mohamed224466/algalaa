@@ -1,0 +1,1181 @@
+(function () {
+  const portalMode = document.body.getAttribute('data-portal-mode') === 'developer' ? 'developer' : 'admin';
+  const isDevPortal = portalMode === 'developer';
+  const authBase = isDevPortal ? '/api/developer' : '/api/admin';
+
+  const loginView = document.getElementById('admin-login-view');
+  const dashView = document.getElementById('admin-dashboard-view');
+  const loginForm = document.getElementById('admin-login-form');
+  const loginError = document.getElementById('admin-login-error');
+  const logoutBtn = document.getElementById('admin-logout-btn');
+  const roleBadgeEl = document.getElementById('admin-role-badge');
+  const toastEl = document.getElementById('admin-toast');
+
+  const state = {
+    role: portalMode,
+    complaints: [],
+    offers: [],
+    categories: [],
+    faq: [],
+    settings: {},
+    developer: null,
+  };
+
+  let toastTimer = null;
+  function showToast(msg, isError) {
+    clearTimeout(toastTimer);
+    toastEl.textContent = msg;
+    toastEl.className = 'admin-toast ' + (isError ? 'is-err' : 'is-ok');
+    toastEl.hidden = false;
+    toastTimer = setTimeout(function () {
+      toastEl.hidden = true;
+    }, 3500);
+  }
+
+  async function api(url, options) {
+    const res = await fetch(
+      url,
+      Object.assign(
+        {
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          credentials: 'same-origin',
+        },
+        options || {}
+      )
+    );
+    const data = await res.json().catch(function () {
+      return {};
+    });
+    if (!res.ok) {
+      if (res.status === 401) showLogin();
+      throw new Error(data.error || 'حدث خطأ أثناء الاتصال بالخادم');
+    }
+    return data;
+  }
+
+  function showLogin() {
+    loginView.hidden = false;
+    dashView.hidden = true;
+    logoutBtn.hidden = true;
+    if (roleBadgeEl) roleBadgeEl.hidden = true;
+  }
+
+  function showDashboard() {
+    loginView.hidden = true;
+    dashView.hidden = false;
+    logoutBtn.hidden = false;
+    if (roleBadgeEl) {
+      roleBadgeEl.textContent = isDevPortal ? 'صلاحية: المطور (Hook Media)' : 'صلاحية: إدارة المحل';
+      roleBadgeEl.hidden = false;
+    }
+  }
+
+  function formatDateTime(iso) {
+    if (!iso) return '';
+    try {
+      return new Intl.DateTimeFormat('ar-EG', {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+      }).format(new Date(iso));
+    } catch (_) {
+      return iso;
+    }
+  }
+
+  function normalizeEgyptWhatsApp(phone) {
+    const digits = String(phone || '').replace(/\D/g, '');
+    if (!digits) return '';
+    if (digits.startsWith('00')) return digits.slice(2);
+    if (digits.startsWith('20')) return digits;
+    if (digits.startsWith('0')) return '2' + digits;
+    return digits;
+  }
+
+  function buildComplaintReplyWhatsAppUrl(item, solutionText, selectedStatus) {
+    const waPhone = normalizeEgyptWhatsApp(item.phone);
+    const effectiveStatus = selectedStatus || item.status || 'in_progress';
+    const isResolved = effectiveStatus === 'resolved';
+    const statusLine = isResolved
+      ? '✅ *حالة الشكوى:* تم الحل'
+      : '⏳ *حالة الشكوى:* قيد المراجعة';
+    const solution = (solutionText || '').trim();
+
+    let replyLine = '';
+    if (isResolved) {
+      replyLine = solution
+        ? '✨ *الرد والحل:* ' + solution
+        : '✨ *الرد والحل:* تمت معالجة شكوى حضرتك وحلها بنجاح.';
+    } else {
+      replyLine = solution
+        ? '💬 *رد الإدارة:* ' +
+          solution +
+          '\n📌 سيتم التواصل معك فور التأكد والانتهاء من المراجعة.'
+        : '💬 *التحديث:* شكوى حضرتك قيد المراجعة حاليًا، وسيتم التواصل معك فور التأكد والانتهاء من المراجعة.';
+    }
+
+    const closingLine = isResolved
+      ? '🙏 شكرًا لتواصلك مع مؤسسة الجلاء، ونسعد دائمًا بخدمتك.'
+      : '🤝 شكرًا لتفهمك وثقتك في مؤسسة الجلاء.';
+
+    const lines = [
+      '👋 السلام عليكم أستاذ ' + item.name + '،',
+      'نتواصل معك من إدارة *مؤسسة الجلاء* بخصوص شكوى حضرتك.',
+      '',
+      '📋 *رقم الشكوى:* #' + item.id,
+      item.branch ? '📍 *الفرع:* ' + item.branch : null,
+      statusLine,
+      '📝 *تفاصيل الشكوى:* ' + item.message,
+      replyLine,
+      '',
+      closingLine,
+    ].filter(function (line) {
+      return line !== null;
+    });
+    return 'https://wa.me/' + waPhone + '?text=' + encodeURIComponent(lines.join('\n'));
+  }
+
+  function updateStats() {
+    const newCount = state.complaints.filter(function (c) {
+      return c.status === 'new';
+    }).length;
+    document.getElementById('stat-new-complaints').textContent = String(newCount);
+    document.getElementById('stat-total-complaints').textContent = String(state.complaints.length);
+    document.getElementById('stat-offers').textContent = String(state.offers.length);
+    document.getElementById('stat-categories').textContent = String(state.categories.length);
+    document.getElementById('stat-faq').textContent = String(state.faq.length);
+    document.getElementById('tab-badge-complaints').textContent = String(newCount);
+  }
+
+  // ---- Complaints ----
+  const STATUS_LABELS = {
+    new: 'جديدة',
+    in_progress: 'قيد المراجعة',
+    resolved: 'تم الحل',
+  };
+
+  function renderComplaints() {
+    const container = document.getElementById('complaints-admin-list');
+    const filter = document.getElementById('complaints-status-filter').value;
+    const list = state.complaints.filter(function (c) {
+      return filter === 'all' || c.status === filter;
+    });
+
+    container.innerHTML = '';
+    if (list.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'empty-state';
+      empty.textContent = 'لا توجد شكاوى في هذا التصنيف حاليًا.';
+      container.appendChild(empty);
+      return;
+    }
+
+    list.forEach(function (item) {
+      const card = document.createElement('article');
+      card.className = 'admin-item-card' + (item.status === 'new' ? ' is-new' : '');
+
+      const top = document.createElement('div');
+      top.className = 'admin-item-top';
+
+      const title = document.createElement('span');
+      title.className = 'admin-item-title';
+      title.textContent = 'شكوى #' + item.id + ' — ' + item.name;
+
+      const pill = document.createElement('span');
+      pill.className = 'admin-status-pill pill-' + (item.status || 'new');
+      pill.textContent = STATUS_LABELS[item.status] || 'جديدة';
+
+      top.appendChild(title);
+      top.appendChild(pill);
+      card.appendChild(top);
+
+      const meta = document.createElement('div');
+      meta.className = 'admin-item-meta';
+      const phoneSpan = document.createElement('span');
+      phoneSpan.textContent = 'الموبايل: ' + item.phone;
+      const timeSpan = document.createElement('span');
+      timeSpan.textContent = formatDateTime(item.createdAt);
+      meta.appendChild(phoneSpan);
+      if (item.branch) {
+        const branchBadge = document.createElement('span');
+        branchBadge.className = 'admin-branch-badge';
+        branchBadge.textContent = 'الفرع: ' + item.branch;
+        meta.appendChild(branchBadge);
+      }
+      meta.appendChild(timeSpan);
+      card.appendChild(meta);
+
+      const body = document.createElement('p');
+      body.className = 'admin-item-body';
+      body.textContent = item.message;
+      card.appendChild(body);
+
+      if (Array.isArray(item.images) && item.images.length > 0) {
+        const gallery = document.createElement('div');
+        gallery.className = 'admin-complaint-photos';
+        item.images.forEach(function (url, idx) {
+          const a = document.createElement('a');
+          a.className = 'admin-complaint-photo';
+          a.href = url;
+          a.target = '_blank';
+          a.rel = 'noopener noreferrer';
+          a.title = 'عرض الصورة ' + (idx + 1) + ' بالحجم الكامل';
+          const img = document.createElement('img');
+          img.src = url;
+          img.alt = 'مرفق شكوى #' + item.id + ' - صورة ' + (idx + 1);
+          img.loading = 'lazy';
+          a.appendChild(img);
+          gallery.appendChild(a);
+        });
+        card.appendChild(gallery);
+      }
+
+      const hasSavedSolution = Boolean((item.adminNote || '').trim()) || item.status === 'resolved';
+
+      if (hasSavedSolution) {
+        const savedBox = document.createElement('div');
+        savedBox.className = 'admin-saved-solution';
+        const savedTitle = document.createElement('strong');
+        savedTitle.textContent =
+          'رد وحل الإدارة المحفوظ (' + (STATUS_LABELS[item.status] || 'تم الحفظ') + '):';
+        const savedText = document.createElement('span');
+        savedText.textContent = (item.adminNote || '').trim() || 'تم إغلاق الشكوى بدون ملاحظة نصية.';
+        savedBox.appendChild(savedTitle);
+        savedBox.appendChild(savedText);
+        card.appendChild(savedBox);
+      }
+
+      const noteInput = document.createElement('input');
+      noteInput.type = 'text';
+      noteInput.className = 'admin-note-input';
+      noteInput.placeholder = 'اكتب الحل / رد الإدارة (يُضاف تلقائيًا لرسالة الواتساب)...';
+      noteInput.value = item.adminNote || '';
+
+      // Direct Reply Row: Call Customer + WhatsApp Reply + Edit toggle if already saved
+      const replyRow = document.createElement('div');
+      replyRow.className = 'admin-reply-row';
+
+      const callBtn = document.createElement('a');
+      callBtn.className = 'btn btn-gold btn-sm';
+      callBtn.href = 'tel:' + item.phone;
+      callBtn.textContent = 'اتصال بالعميل (' + item.phone + ')';
+
+      const select = document.createElement('select');
+      select.className = 'admin-note-input';
+      select.style.flex = '0 0 auto';
+      ['new', 'in_progress', 'resolved'].forEach(function (st) {
+        const opt = document.createElement('option');
+        opt.value = st;
+        opt.textContent = STATUS_LABELS[st];
+        if (item.status === st) opt.selected = true;
+        select.appendChild(opt);
+      });
+
+      const waBtn = document.createElement('a');
+      waBtn.className = 'btn btn-whatsapp btn-sm';
+      waBtn.href = buildComplaintReplyWhatsAppUrl(item, noteInput.value, select.value);
+      waBtn.target = '_blank';
+      waBtn.rel = 'noopener noreferrer';
+      waBtn.textContent = 'رد عبر واتساب (رسالة جاهزة)';
+
+      function syncWaHref() {
+        waBtn.href = buildComplaintReplyWhatsAppUrl(item, noteInput.value, select.value);
+      }
+      noteInput.addEventListener('input', syncWaHref);
+      select.addEventListener('change', syncWaHref);
+
+      replyRow.appendChild(waBtn);
+      replyRow.appendChild(callBtn);
+
+      const controls = document.createElement('div');
+      controls.className = 'admin-item-controls';
+      if (hasSavedSolution) {
+        controls.hidden = true;
+        const editToggleBtn = document.createElement('button');
+        editToggleBtn.type = 'button';
+        editToggleBtn.className = 'btn btn-outline btn-sm';
+        editToggleBtn.textContent = 'تعديل الحل / الحالة';
+        editToggleBtn.addEventListener('click', function () {
+          controls.hidden = !controls.hidden;
+          if (!controls.hidden) noteInput.focus();
+        });
+        replyRow.appendChild(editToggleBtn);
+
+        const quickDelBtn = document.createElement('button');
+        quickDelBtn.type = 'button';
+        quickDelBtn.className = 'btn btn-danger btn-sm';
+        quickDelBtn.textContent = 'حذف';
+        quickDelBtn.addEventListener('click', async function () {
+          if (!confirm('حذف الشكوى #' + item.id + ' نهائيًا؟')) return;
+          try {
+            await api('/api/admin/complaints/' + encodeURIComponent(item.id), { method: 'DELETE' });
+            showToast('تم حذف الشكوى.');
+            await loadAll();
+          } catch (err) {
+            showToast(err.message, true);
+          }
+        });
+        replyRow.appendChild(quickDelBtn);
+      }
+
+      card.appendChild(replyRow);
+
+      const saveBtn = document.createElement('button');
+      saveBtn.type = 'button';
+      saveBtn.className = 'btn btn-primary btn-sm';
+      saveBtn.textContent = 'حفظ الحل والحالة';
+      saveBtn.addEventListener('click', async function () {
+        try {
+          await api('/api/admin/complaints/' + encodeURIComponent(item.id), {
+            method: 'PATCH',
+            body: JSON.stringify({ status: select.value, adminNote: noteInput.value }),
+          });
+          showToast('تم حفظ الحل وتحديث حالة الشكوى #' + item.id);
+          await loadAll();
+        } catch (err) {
+          showToast(err.message, true);
+        }
+      });
+
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'btn btn-danger btn-sm';
+      delBtn.textContent = 'حذف';
+      delBtn.addEventListener('click', async function () {
+        if (!confirm('حذف الشكوى #' + item.id + ' نهائيًا؟')) return;
+        try {
+          await api('/api/admin/complaints/' + encodeURIComponent(item.id), { method: 'DELETE' });
+          showToast('تم حذف الشكوى.');
+          await loadAll();
+        } catch (err) {
+          showToast(err.message, true);
+        }
+      });
+
+      controls.appendChild(select);
+      controls.appendChild(noteInput);
+      controls.appendChild(saveBtn);
+      controls.appendChild(delBtn);
+      card.appendChild(controls);
+      container.appendChild(card);
+    });
+  }
+
+  // ---- Offers ----
+  const offerForm = document.getElementById('admin-offer-form');
+  const offerCancelBtn = document.getElementById('offer-cancel-btn');
+
+  function resetOfferForm() {
+    offerForm.reset();
+    document.getElementById('offer-id').value = '';
+    document.getElementById('offer-untilStockLasts').checked = true;
+    document.getElementById('offer-soldOut').checked = false;
+    document.getElementById('offer-form-title').textContent = 'إضافة عرض جديد';
+    offerCancelBtn.hidden = true;
+  }
+
+  offerCancelBtn.addEventListener('click', resetOfferForm);
+
+  offerForm.addEventListener('submit', async function (e) {
+    e.preventDefault();
+    const id = document.getElementById('offer-id').value.trim();
+    const soldOut = document.getElementById('offer-soldOut').checked;
+    const payload = {
+      title: document.getElementById('offer-title').value.trim(),
+      description: document.getElementById('offer-description').value.trim(),
+      startsAt: document.getElementById('offer-startsAt').value,
+      endsAt: document.getElementById('offer-endsAt').value || null,
+      untilStockLasts: document.getElementById('offer-untilStockLasts').checked,
+      soldOut: soldOut,
+      status: soldOut ? 'ended' : 'active',
+      endedReason: soldOut ? 'sold_out' : null,
+      price: document.getElementById('offer-price').value.trim() || null,
+      image: document.getElementById('offer-image').value || null,
+    };
+    try {
+      if (id) {
+        await api('/api/admin/offers/' + encodeURIComponent(id), {
+          method: 'PUT',
+          body: JSON.stringify(payload),
+        });
+        showToast('تم تعديل العرض وتحديث الموقع بنجاح.');
+      } else {
+        await api('/api/admin/offers', {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        });
+        showToast('تم إضافة العرض ونشره في الموقع.');
+      }
+      resetOfferForm();
+      await loadAll();
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  });
+
+  function renderOffers() {
+    const container = document.getElementById('offers-admin-list');
+    container.innerHTML = '';
+    if (state.offers.length === 0) {
+      container.innerHTML = '<div class="empty-state">لا توجد عروض مسجلة حاليًا.</div>';
+      return;
+    }
+
+    state.offers.forEach(function (offer) {
+      const isEnded = offer.status === 'ended' || offer.soldOut === true;
+      const isSoldOut = offer.soldOut === true || offer.endedReason === 'sold_out';
+
+      const card = document.createElement('article');
+      card.className = 'admin-item-card';
+
+      const top = document.createElement('div');
+      top.className = 'admin-item-top';
+      const title = document.createElement('span');
+      title.className = 'admin-item-title';
+      title.textContent = offer.title;
+
+      const statusBadge = document.createElement('span');
+      statusBadge.className = 'admin-status-pill ' + (isEnded ? 'pill-new' : 'pill-resolved');
+      statusBadge.textContent = isEnded
+        ? isSoldOut
+          ? 'خلص (نفذت الكمية)'
+          : 'خلص'
+        : offer.status === 'upcoming'
+          ? 'قريبًا'
+          : 'شغال';
+
+      top.appendChild(title);
+      top.appendChild(statusBadge);
+      card.appendChild(top);
+
+      const meta = document.createElement('div');
+      meta.className = 'admin-item-meta';
+      const dateStr = offer.endsAt
+        ? (offer.startsAt || '') + ' → ' + offer.endsAt + (offer.untilStockLasts ? ' (أو حتى نفاذ الكمية)' : '')
+        : (offer.startsAt ? 'يبدأ ' + offer.startsAt + ' — ' : '') + 'حتى نفاذ الكمية';
+      meta.textContent = dateStr;
+      card.appendChild(meta);
+
+      const body = document.createElement('p');
+      body.className = 'admin-item-body';
+      body.textContent = offer.description + (offer.price ? '\nالسعر: ' + offer.price : '');
+      card.appendChild(body);
+
+      const controls = document.createElement('div');
+      controls.className = 'admin-item-controls';
+
+      const toggleEndBtn = document.createElement('button');
+      toggleEndBtn.type = 'button';
+      toggleEndBtn.className = isEnded ? 'btn btn-whatsapp btn-sm' : 'btn btn-gold btn-sm';
+      toggleEndBtn.textContent = isEnded ? 'إعادة تفعيل العرض' : 'إنهاء العرض (نفذت الكمية)';
+      toggleEndBtn.addEventListener('click', async function () {
+        const nextSoldOut = !isEnded;
+        try {
+          await api('/api/admin/offers/' + encodeURIComponent(offer.id), {
+            method: 'PUT',
+            body: JSON.stringify({
+              title: offer.title,
+              description: offer.description,
+              startsAt: offer.startsAt,
+              endsAt: offer.endsAt || null,
+              untilStockLasts: Boolean(offer.untilStockLasts),
+              soldOut: nextSoldOut,
+              status: nextSoldOut ? 'ended' : 'active',
+              endedReason: nextSoldOut ? 'sold_out' : null,
+              price: offer.price || null,
+              image: offer.image || null,
+            }),
+          });
+          showToast(
+            nextSoldOut
+              ? 'تم إنهاء العرض فورًا (نفذت الكمية) وتحديث الموقع.'
+              : 'تم إعادة تفعيل العرض وتحديث الموقع.'
+          );
+          await loadAll();
+        } catch (err) {
+          showToast(err.message, true);
+        }
+      });
+
+      const editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.className = 'btn btn-outline btn-sm';
+      editBtn.textContent = 'تعديل';
+      editBtn.addEventListener('click', function () {
+        document.getElementById('offer-id').value = offer.id;
+        document.getElementById('offer-title').value = offer.title;
+        document.getElementById('offer-description').value = offer.description;
+        document.getElementById('offer-startsAt').value = offer.startsAt || '';
+        document.getElementById('offer-endsAt').value = offer.endsAt || '';
+        document.getElementById('offer-untilStockLasts').checked = Boolean(offer.untilStockLasts);
+        document.getElementById('offer-soldOut').checked = isEnded;
+        document.getElementById('offer-price').value = offer.price || '';
+        document.getElementById('offer-image').value = offer.image || '';
+        document.getElementById('offer-form-title').textContent = 'تعديل العرض';
+        offerCancelBtn.hidden = false;
+        offerForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
+
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'btn btn-danger btn-sm';
+      delBtn.textContent = 'حذف';
+      delBtn.addEventListener('click', async function () {
+        if (!confirm('حذف العرض "' + offer.title + '"؟')) return;
+        try {
+          await api('/api/admin/offers/' + encodeURIComponent(offer.id), { method: 'DELETE' });
+          showToast('تم حذف العرض وتحديث الموقع.');
+          await loadAll();
+        } catch (err) {
+          showToast(err.message, true);
+        }
+      });
+
+      controls.appendChild(toggleEndBtn);
+      controls.appendChild(editBtn);
+      controls.appendChild(delBtn);
+      card.appendChild(controls);
+      container.appendChild(card);
+    });
+  }
+
+  // ---- Categories ----
+  const catForm = document.getElementById('admin-cat-form');
+  const catCancelBtn = document.getElementById('cat-cancel-btn');
+
+  function resetCatForm() {
+    catForm.reset();
+    document.getElementById('cat-id').value = '';
+    document.getElementById('cat-form-title').textContent = 'إضافة / تعديل قسم';
+    catCancelBtn.hidden = true;
+  }
+
+  catCancelBtn.addEventListener('click', resetCatForm);
+
+  catForm.addEventListener('submit', async function (e) {
+    e.preventDefault();
+    const id = document.getElementById('cat-id').value.trim();
+    const payload = {
+      name: document.getElementById('cat-name').value.trim(),
+      description: document.getElementById('cat-description').value.trim(),
+      icon: document.getElementById('cat-icon').value,
+    };
+    try {
+      if (id) {
+        await api('/api/admin/categories/' + encodeURIComponent(id), {
+          method: 'PUT',
+          body: JSON.stringify(payload),
+        });
+        showToast('تم تعديل القسم وتحديث الموقع.');
+      } else {
+        await api('/api/admin/categories', {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        });
+        showToast('تم إضافة القسم ونشره في الموقع.');
+      }
+      resetCatForm();
+      await loadAll();
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  });
+
+  function renderCategories() {
+    const container = document.getElementById('categories-admin-list');
+    container.innerHTML = '';
+    state.categories.forEach(function (cat) {
+      const card = document.createElement('article');
+      card.className = 'admin-item-card';
+
+      const title = document.createElement('div');
+      title.className = 'admin-item-title';
+      title.style.marginBottom = '0.35rem';
+      title.textContent = cat.name;
+      card.appendChild(title);
+
+      const desc = document.createElement('p');
+      desc.className = 'admin-item-body';
+      desc.textContent = cat.description;
+      card.appendChild(desc);
+
+      const controls = document.createElement('div');
+      controls.className = 'admin-item-controls';
+
+      const editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.className = 'btn btn-outline btn-sm';
+      editBtn.textContent = 'تعديل';
+      editBtn.addEventListener('click', function () {
+        document.getElementById('cat-id').value = cat.id;
+        document.getElementById('cat-name').value = cat.name;
+        document.getElementById('cat-description').value = cat.description;
+        document.getElementById('cat-icon').value = cat.icon || 'grocery';
+        document.getElementById('cat-form-title').textContent = 'تعديل قسم: ' + cat.name;
+        catCancelBtn.hidden = false;
+      });
+
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'btn btn-danger btn-sm';
+      delBtn.textContent = 'حذف';
+      delBtn.addEventListener('click', async function () {
+        if (!confirm('حذف قسم "' + cat.name + '"؟')) return;
+        try {
+          await api('/api/admin/categories/' + encodeURIComponent(cat.id), { method: 'DELETE' });
+          showToast('تم حذف القسم وتحديث الموقع.');
+          await loadAll();
+        } catch (err) {
+          showToast(err.message, true);
+        }
+      });
+
+      controls.appendChild(editBtn);
+      controls.appendChild(delBtn);
+      card.appendChild(controls);
+      container.appendChild(card);
+    });
+  }
+
+  // ---- FAQ ----
+  const faqForm = document.getElementById('admin-faq-form');
+  const faqCancelBtn = document.getElementById('faq-cancel-btn');
+
+  function resetFaqForm() {
+    faqForm.reset();
+    document.getElementById('faq-id').value = '';
+    document.getElementById('faq-form-title').textContent = 'إضافة سؤال شائع';
+    faqCancelBtn.hidden = true;
+  }
+
+  faqCancelBtn.addEventListener('click', resetFaqForm);
+
+  faqForm.addEventListener('submit', async function (e) {
+    e.preventDefault();
+    const id = document.getElementById('faq-id').value.trim();
+    const payload = {
+      question: document.getElementById('faq-question').value.trim(),
+      answer: document.getElementById('faq-answer').value.trim(),
+    };
+    try {
+      if (id) {
+        await api('/api/admin/faq/' + encodeURIComponent(id), {
+          method: 'PUT',
+          body: JSON.stringify(payload),
+        });
+        showToast('تم تعديل السؤال وتحديث الموقع.');
+      } else {
+        await api('/api/admin/faq', {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        });
+        showToast('تم إضافة السؤال ونشره في الموقع.');
+      }
+      resetFaqForm();
+      await loadAll();
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  });
+
+  function renderFaq() {
+    const container = document.getElementById('faq-admin-list');
+    container.innerHTML = '';
+    state.faq.forEach(function (item) {
+      const card = document.createElement('article');
+      card.className = 'admin-item-card';
+
+      const q = document.createElement('div');
+      q.className = 'admin-item-title';
+      q.style.marginBottom = '0.35rem';
+      q.textContent = item.question;
+      card.appendChild(q);
+
+      const a = document.createElement('p');
+      a.className = 'admin-item-body';
+      a.textContent = item.answer;
+      card.appendChild(a);
+
+      const controls = document.createElement('div');
+      controls.className = 'admin-item-controls';
+
+      const editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.className = 'btn btn-outline btn-sm';
+      editBtn.textContent = 'تعديل';
+      editBtn.addEventListener('click', function () {
+        document.getElementById('faq-id').value = item.id;
+        document.getElementById('faq-question').value = item.question;
+        document.getElementById('faq-answer').value = item.answer;
+        document.getElementById('faq-form-title').textContent = 'تعديل السؤال';
+        faqCancelBtn.hidden = false;
+      });
+
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'btn btn-danger btn-sm';
+      delBtn.textContent = 'حذف';
+      delBtn.addEventListener('click', async function () {
+        if (!confirm('حذف هذا السؤال؟')) return;
+        try {
+          await api('/api/admin/faq/' + encodeURIComponent(item.id), { method: 'DELETE' });
+          showToast('تم حذف السؤال وتحديث الموقع.');
+          await loadAll();
+        } catch (err) {
+          showToast(err.message, true);
+        }
+      });
+
+      controls.appendChild(editBtn);
+      controls.appendChild(delBtn);
+      card.appendChild(controls);
+      container.appendChild(card);
+    });
+  }
+
+  // ---- Settings, Social Links, Opening Hours & Branches ----
+  const settingsForm = document.getElementById('admin-settings-form');
+  const socialListEl = document.getElementById('social-editor-list');
+  const addSocialBtn = document.getElementById('add-social-row-btn');
+  const hoursListEl = document.getElementById('hours-editor-list');
+  const addHoursBtn = document.getElementById('add-hours-row-btn');
+  const branchesListEl = document.getElementById('branches-admin-list');
+  const branchAddForm = document.getElementById('admin-branch-add-form');
+
+  const SOCIAL_PLATFORMS = [
+    { value: 'facebook', defaultLabel: 'فيسبوك' },
+    { value: 'instagram', defaultLabel: 'إنستجرام' },
+    { value: 'tiktok', defaultLabel: 'تيك توك' },
+    { value: 'youtube', defaultLabel: 'يوتيوب' },
+    { value: 'link', defaultLabel: 'رابط آخر' },
+  ];
+
+  function createSocialRow(item) {
+    const row = document.createElement('div');
+    row.className = 'admin-social-row';
+
+    const platSel = document.createElement('select');
+    platSel.className = 'admin-note-input';
+    platSel.setAttribute('data-social-platform', '');
+    SOCIAL_PLATFORMS.forEach(function (p) {
+      const opt = document.createElement('option');
+      opt.value = p.value;
+      opt.textContent = p.defaultLabel;
+      if ((item && item.platform) === p.value) opt.selected = true;
+      platSel.appendChild(opt);
+    });
+
+    const labelIn = document.createElement('input');
+    labelIn.type = 'text';
+    labelIn.className = 'admin-note-input';
+    labelIn.placeholder = 'اسم الرابط (مثال: إنستجرام)';
+    labelIn.value = (item && item.label) || 'إنستجرام';
+    labelIn.setAttribute('data-social-label', '');
+
+    platSel.addEventListener('change', function () {
+      const found = SOCIAL_PLATFORMS.find(function (p) { return p.value === platSel.value; });
+      if (found) labelIn.value = found.defaultLabel;
+    });
+
+    const urlIn = document.createElement('input');
+    urlIn.type = 'url';
+    urlIn.dir = 'ltr';
+    urlIn.className = 'admin-note-input';
+    urlIn.placeholder = 'https://...';
+    urlIn.value = (item && item.url) || '';
+    urlIn.setAttribute('data-social-url', '');
+
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'btn btn-danger btn-sm';
+    delBtn.textContent = '×';
+    delBtn.setAttribute('aria-label', 'حذف الرابط');
+    delBtn.addEventListener('click', function () {
+      row.remove();
+    });
+
+    row.appendChild(platSel);
+    row.appendChild(labelIn);
+    row.appendChild(urlIn);
+    row.appendChild(delBtn);
+    return row;
+  }
+
+  addSocialBtn.addEventListener('click', function () {
+    socialListEl.appendChild(createSocialRow({ platform: 'instagram', label: 'إنستجرام', url: '' }));
+  });
+
+  function collectSocialRows() {
+    return Array.from(socialListEl.querySelectorAll('.admin-social-row'))
+      .map(function (row, idx) {
+        return {
+          id: 'social-' + (idx + 1),
+          platform: row.querySelector('[data-social-platform]').value,
+          label: row.querySelector('[data-social-label]').value.trim(),
+          url: row.querySelector('[data-social-url]').value.trim(),
+        };
+      })
+      .filter(function (r) {
+        return r.label && r.url;
+      });
+  }
+
+  function createHoursRow(daysVal, hoursVal) {
+    const row = document.createElement('div');
+    row.className = 'admin-hours-row';
+
+    const daysIn = document.createElement('input');
+    daysIn.type = 'text';
+    daysIn.className = 'admin-note-input';
+    daysIn.placeholder = 'الأيام (مثال: السبت – الخميس)';
+    daysIn.value = daysVal || '';
+    daysIn.setAttribute('data-hours-days', '');
+
+    const hoursIn = document.createElement('input');
+    hoursIn.type = 'text';
+    hoursIn.className = 'admin-note-input';
+    hoursIn.placeholder = 'المواعيد (مثال: 9 ص – 11 م)';
+    hoursIn.value = hoursVal || '';
+    hoursIn.setAttribute('data-hours-time', '');
+
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'btn btn-danger btn-sm';
+    delBtn.textContent = '×';
+    delBtn.setAttribute('aria-label', 'حذف الصف');
+    delBtn.addEventListener('click', function () {
+      row.remove();
+    });
+
+    row.appendChild(daysIn);
+    row.appendChild(hoursIn);
+    row.appendChild(delBtn);
+    return row;
+  }
+
+  addHoursBtn.addEventListener('click', function () {
+    hoursListEl.appendChild(createHoursRow('', ''));
+  });
+
+  function collectHoursRows() {
+    return Array.from(hoursListEl.querySelectorAll('.admin-hours-row'))
+      .map(function (row) {
+        return {
+          days: row.querySelector('[data-hours-days]').value.trim(),
+          hours: row.querySelector('[data-hours-time]').value.trim(),
+        };
+      })
+      .filter(function (r) {
+        return r.days && r.hours;
+      });
+  }
+
+  function renderBranches() {
+    const branches = (state.settings && state.settings.branches) || [];
+    branchesListEl.innerHTML = '';
+    if (branches.length === 0) {
+      branchesListEl.innerHTML = '<div class="empty-state">لا توجد فروع مضافة بعد.</div>';
+      return;
+    }
+
+    branches.forEach(function (branch, idx) {
+      const card = document.createElement('article');
+      card.className = 'admin-item-card';
+
+      const top = document.createElement('div');
+      top.className = 'admin-item-top';
+      const nameEl = document.createElement('span');
+      nameEl.className = 'admin-item-title';
+      nameEl.textContent = branch.name;
+      top.appendChild(nameEl);
+      card.appendChild(top);
+
+      const desc = document.createElement('p');
+      desc.className = 'admin-item-body';
+      desc.style.marginBottom = '0.5rem';
+      desc.textContent = branch.address + (branch.phone ? '\nتليفون: ' + branch.phone : '');
+      card.appendChild(desc);
+
+      if (branches.length > 1) {
+        const controls = document.createElement('div');
+        controls.className = 'admin-item-controls';
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'btn btn-danger btn-sm';
+        delBtn.textContent = 'حذف الفرع';
+        delBtn.addEventListener('click', async function () {
+          if (!confirm('حذف فرع "' + branch.name + '"؟')) return;
+          const nextBranches = branches.filter(function (_b, i) {
+            return i !== idx;
+          });
+          try {
+            await api('/api/admin/settings', {
+              method: 'PUT',
+              body: JSON.stringify({ branches: nextBranches }),
+            });
+            showToast('تم حذف الفرع وتحديث الموقع.');
+            await loadAll();
+          } catch (err) {
+            showToast(err.message, true);
+          }
+        });
+        controls.appendChild(delBtn);
+        card.appendChild(controls);
+      }
+
+      branchesListEl.appendChild(card);
+    });
+  }
+
+  function renderSettings() {
+    const s = state.settings || {};
+    document.getElementById('set-phoneDisplay').value = s.phoneDisplay || '';
+    document.getElementById('set-whatsappNumber').value = s.whatsappNumber || '';
+    document.getElementById('set-addressFull').value = s.addressFull || '';
+    document.getElementById('set-streetAddress').value = s.streetAddress || '';
+    document.getElementById('set-mapsUrl').value = s.mapsUrl || '';
+
+    socialListEl.innerHTML = '';
+    const socials = Array.isArray(s.socialLinks) && s.socialLinks.length > 0
+      ? s.socialLinks
+      : s.facebookHref
+        ? [{ platform: 'facebook', label: 'فيسبوك', url: s.facebookHref }]
+        : [];
+    socials.forEach(function (link) {
+      socialListEl.appendChild(createSocialRow(link));
+    });
+
+    hoursListEl.innerHTML = '';
+    const hours = Array.isArray(s.openingHoursDisplay) ? s.openingHoursDisplay : [];
+    hours.forEach(function (h) {
+      hoursListEl.appendChild(createHoursRow(h.days, h.hours));
+    });
+    if (hours.length === 0) {
+      hoursListEl.appendChild(createHoursRow('السبت – الخميس', '9:00 صباحًا – 11:00 مساءً'));
+    }
+
+    renderBranches();
+  }
+
+  settingsForm.addEventListener('submit', async function (e) {
+    e.preventDefault();
+    const phoneDisplay = document.getElementById('set-phoneDisplay').value.trim();
+    const whatsappNumber = document.getElementById('set-whatsappNumber').value.trim().replace(/\D/g, '');
+    const socialLinks = collectSocialRows();
+    const fbLink = socialLinks.find(function (l) { return l.platform === 'facebook'; });
+    const payload = {
+      phoneDisplay: phoneDisplay,
+      phoneIntl: whatsappNumber ? '+' + whatsappNumber : '+2' + phoneDisplay,
+      whatsappNumber: whatsappNumber,
+      addressFull: document.getElementById('set-addressFull').value.trim(),
+      streetAddress: document.getElementById('set-streetAddress').value.trim(),
+      facebookHref: (fbLink && fbLink.url) || '',
+      mapsUrl: document.getElementById('set-mapsUrl').value.trim(),
+      socialLinks: socialLinks,
+      openingHoursDisplay: collectHoursRows(),
+    };
+    try {
+      await api('/api/admin/settings', {
+        method: 'PUT',
+        body: JSON.stringify(payload),
+      });
+      showToast('تم حفظ البيانات ومواعيد العمل وإعادة بناء الموقع بالكامل.');
+      await loadAll();
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  });
+
+  branchAddForm.addEventListener('submit', async function (e) {
+    e.preventDefault();
+    const name = document.getElementById('branch-name').value.trim();
+    const address = document.getElementById('branch-address').value.trim();
+    const phone = document.getElementById('branch-phone').value.trim();
+    const mapsUrl = document.getElementById('branch-mapsUrl').value.trim();
+    if (!name || !address) return;
+
+    const currentBranches = ((state.settings && state.settings.branches) || []).slice();
+    currentBranches.push({
+      id: 'branch-' + Date.now().toString(36),
+      name: name,
+      address: address,
+      phone: phone,
+      mapsUrl: mapsUrl,
+    });
+
+    try {
+      await api('/api/admin/settings', {
+        method: 'PUT',
+        body: JSON.stringify({ branches: currentBranches }),
+      });
+      branchAddForm.reset();
+      showToast('تم إضافة الفرع وتحديث صفحة اتصل بنا ونموذج الشكاوى تلقائيًا.');
+      await loadAll();
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  });
+
+  // ---- Admin Own Password Change ----
+  const adminChangePassForm = document.getElementById('admin-change-pass-form');
+  if (adminChangePassForm) {
+    adminChangePassForm.addEventListener('submit', async function (e) {
+      e.preventDefault();
+      const cur = document.getElementById('admin-current-pass');
+      const next = document.getElementById('admin-new-pass');
+      try {
+        await api('/api/admin/password', {
+          method: 'PUT',
+          body: JSON.stringify({
+            currentPassword: cur.value,
+            newPassword: next.value.trim(),
+          }),
+        });
+        cur.value = '';
+        next.value = '';
+        showToast('تم تغيير كلمة مرور حساب الإدارة بنجاح.');
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+  }
+
+  // ---- Developer-Only Controls (/dev-hookmedia) ----
+  const devSettingsForm = document.getElementById('dev-settings-form');
+  const devChangePassForm = document.getElementById('dev-change-pass-form');
+  const devRebuildBtn = document.getElementById('dev-rebuild-btn');
+
+  function renderDeveloper() {
+    if (!isDevPortal || !state.developer) return;
+    const n = document.getElementById('dev-name');
+    const a = document.getElementById('dev-arabicName');
+    const u = document.getElementById('dev-facebookHref');
+    if (n) n.value = state.developer.name || '';
+    if (a) a.value = state.developer.arabicName || '';
+    if (u) u.value = state.developer.facebookHref || '';
+  }
+
+  if (devSettingsForm) {
+    devSettingsForm.addEventListener('submit', async function (e) {
+      e.preventDefault();
+      try {
+        await api('/api/developer/settings', {
+          method: 'PUT',
+          body: JSON.stringify({
+            name: document.getElementById('dev-name').value.trim(),
+            arabicName: document.getElementById('dev-arabicName').value.trim(),
+            facebookHref: document.getElementById('dev-facebookHref').value.trim(),
+          }),
+        });
+        showToast('تم حفظ بيانات شركة التطوير وتحديث الموقع بالكامل.');
+        await loadAll();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+  }
+
+  if (devChangePassForm) {
+    devChangePassForm.addEventListener('submit', async function (e) {
+      e.preventDefault();
+      const cur = document.getElementById('dev-current-pass');
+      const next = document.getElementById('dev-new-pass');
+      try {
+        await api('/api/developer/password', {
+          method: 'PUT',
+          body: JSON.stringify({
+            currentPassword: cur.value,
+            newPassword: next.value.trim(),
+          }),
+        });
+        cur.value = '';
+        next.value = '';
+        showToast('تم تغيير كلمة مرور حساب المطور بنجاح.');
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+  }
+
+  if (devRebuildBtn) {
+    devRebuildBtn.addEventListener('click', async function () {
+      try {
+        await api('/api/developer/rebuild', { method: 'POST' });
+        showToast('تمت إعادة بناء جميع صفحات الـ SEO بنجاح.');
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+  }
+
+  // ---- Tabs & Events ----
+  document.querySelectorAll('.admin-tab').forEach(function (tab) {
+    tab.addEventListener('click', function () {
+      const key = tab.getAttribute('data-tab');
+      document.querySelectorAll('.admin-tab').forEach(function (t) {
+        const active = t === tab;
+        t.classList.toggle('is-active', active);
+        t.setAttribute('aria-selected', String(active));
+      });
+      document.querySelectorAll('.admin-panel').forEach(function (panel) {
+        panel.hidden = panel.id !== 'panel-' + key;
+      });
+    });
+  });
+
+  document.getElementById('complaints-status-filter').addEventListener('change', renderComplaints);
+  document.getElementById('refresh-complaints-btn').addEventListener('click', loadAll);
+
+  async function loadAll() {
+    const data = await api('/api/admin/overview');
+    state.complaints = data.complaints || [];
+    state.offers = data.offers || [];
+    state.categories = data.categories || [];
+    state.faq = data.faq || [];
+    state.settings = data.settings || {};
+    if (isDevPortal) {
+      const devData = await api('/api/developer/settings').catch(function () {
+        return {};
+      });
+      state.developer = devData.developer || null;
+    }
+    updateStats();
+    renderComplaints();
+    renderOffers();
+    renderCategories();
+    renderFaq();
+    renderSettings();
+    renderDeveloper();
+  }
+
+  loginForm.addEventListener('submit', async function (e) {
+    e.preventDefault();
+    loginError.hidden = true;
+    const password = document.getElementById('admin-password').value;
+    try {
+      await api(authBase + '/login', {
+        method: 'POST',
+        body: JSON.stringify({ password: password }),
+      });
+      document.getElementById('admin-password').value = '';
+      showDashboard();
+      await loadAll();
+    } catch (err) {
+      loginError.textContent = err.message;
+      loginError.hidden = false;
+    }
+  });
+
+  logoutBtn.addEventListener('click', async function () {
+    await api(authBase + '/logout', { method: 'POST' }).catch(function () {});
+    showLogin();
+  });
+
+  api(authBase + '/me')
+    .then(function () {
+      showDashboard();
+      return loadAll();
+    })
+    .catch(function () {
+      showLogin();
+    });
+})();

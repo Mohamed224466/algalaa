@@ -1,0 +1,57 @@
+{
+  "offers": [
+    {
+      "id": "winter-nuts-mix-2026",
+      "title": "تشكيلة مكسرات الشتاء الفاخرة",
+      "description": "كيلو مكسرات مشكلة طازجة (كاجو، لوز، فستق، بندق) محمصة يوميًا بتغليف محكم يحافظ على القرمشة.",
+      "startsAt": "2026-12-01",
+      "endsAt": "2026-12-25",
+      "untilStockLasts": true,
+      "soldOut": true,
+      "endedReason": "sold_out",
+      "status": "ended",
+      "price": "خصم 15% في الفرع",
+      "image": "/assets/img/showcase-nuts.webp"
+    },
+    {
+      "id": "family-pantry-bundle-2026",
+      "title": "عرض كرتونة الخير وبقالة البيت",
+      "description": "باقة متكاملة من البقوليات والحبوب المنقاة مع الأساسيات اليومية من بقالة الجلاء بسعر اقتصادي للأسرة.",
+      "startsAt": "2026-12-05",
+      "endsAt": "2026-12-20",
+      "status": "active",
+      "price": "سعر خاص في الفرع",
+      "image": "/assets/img/showcase-grains.webp"
+    },
+    {
+      "id": "packaged-spices-pack-2026",
+      "title": "باقة التوابل المعلبة الأصلية",
+      "description": "مجموعة مختارة من أشهر ماركات التوابل والبهارات المعلبة والخلطات الجاهزة للمطبخ المصري بعبوات محكمة.",
+      "startsAt": "2026-12-01",
+      "endsAt": "2026-12-31",
+      "status": "active",
+      "price": "وفر 20% على المجموعة",
+      "image": "/assets/img/showcase-spices.webp"
+    },
+    {
+      "id": "new-year-wholesale-2027",
+      "title": "عروض الجملة لبداية العام الجديد",
+      "description": "أسعار خاصة جدًا للتجار وأصحاب المحلات على البقوليات، الحبوب، والمكسرات بكميات الجملة.",
+      "startsAt": "2026-12-26",
+      "endsAt": "2027-01-15",
+      "status": "upcoming",
+      "price": "أسعار جملة خاصة",
+      "image": "/assets/img/showcase-grains.webp"
+    },
+    {
+      "id": "autumn-dates-offer-2026",
+      "title": "مهرجان التمور الفاخرة والفواكه المجففة",
+      "description": "تشكيلة من أجود التمور الطرية والمشمشية والتين المجفف بسعر خاص لفترة محدودة.",
+      "startsAt": "2026-11-01",
+      "endsAt": "2026-11-30",
+      "status": "ended",
+      "price": "سعر 100 بس",
+      "image": "/assets/img/showcase-nuts.webp"
+    }
+  ]
+}

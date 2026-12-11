@@ -1,0 +1,20 @@
+{
+  "name": "algalaa-website",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "description": "الموقع التعريفي الرسمي لمؤسسة الجلاء - كفر صقر، الشرقية (منذ 1960)",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "start": "node scripts/serve.mjs",
+    "dev": "node scripts/dev.mjs",
+    "preview": "node scripts/serve.mjs",
+    "verify": "node scripts/verify-seo.mjs"
+  },
+  "devDependencies": {
+    "sharp": "^0.34.1"
+  }
+}

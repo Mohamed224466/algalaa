@@ -1,0 +1,67 @@
+/*
+ * نظام ألوان UI هادئ لمؤسسة الجلاء — بدون أي لون أزرق
+ * بني إسبريسو دافئ + ذهبي هادي + كريمي ناعم + كروت عاجية
+ */
+:root {
+  /* Deep Calm Espresso Surfaces (Header, Hero, Ribbon, Banners, Footer) */
+  --espresso-deep: #170f09;
+  --espresso: #23160d;
+  --espresso-soft: #312014;
+  --espresso-card: rgba(255, 245, 224, 0.045);
+  --espresso-border: rgba(212, 168, 83, 0.24);
+
+  /* Soft Warm Cream & Ivory Surfaces */
+  --bg-papyrus: #f5ebd6;
+  --bg-cream: #f5ebd6;
+  --bg-papyrus-warm: #eee1c5;
+  --bg-card: #fffdf8;
+  --border-papyrus: rgba(168, 134, 78, 0.25);
+  --border-soft: rgba(168, 134, 78, 0.25);
+  --border-gold: rgba(196, 148, 66, 0.55);
+
+  /* Soft Antique Gold Accents */
+  --gold: #d2a44c;
+  --gold-bright: #e6c173;
+  --gold-deep: #966d24;
+  --gold-soft: #f6e7c6;
+  --gold-tint: #f2e2be;
+
+  /* Calm Readable Ink */
+  --ink-primary: #2d1e12;
+  --ink-heading: #24160c;
+  --ink-muted: #705c49;
+  --ink-on-dark: #f7efe0;
+  --ink-on-dark-muted: rgba(247, 239, 224, 0.76);
+
+  /* Actions & Status (Zero Blue) */
+  --whatsapp: #1e7f4b;
+  --whatsapp-hover: #17663c;
+  --danger: #9e352b;
+  --danger-bg: #fcedeb;
+
+  --status-active-bg: #e3f4ea;
+  --status-active-ink: #146335;
+  --status-upcoming-bg: #fcf0d4;
+  --status-upcoming-ink: #84530b;
+  --status-ended-bg: #efe6d8;
+  --status-ended-ink: #6e5947;
+
+  /* Typography */
+  --font-display: 'El Messiri', 'Segoe UI', Tahoma, Arial, sans-serif;
+  --font-body: 'Changa', 'Segoe UI', Tahoma, Arial, sans-serif;
+
+  /* Radii & Soft Shadows */
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 22px;
+  --radius-pill: 999px;
+
+  --shadow-sm: 0 4px 16px rgba(42, 26, 12, 0.055);
+  --shadow-md: 0 10px 28px rgba(42, 26, 12, 0.09);
+  --shadow-lg: 0 18px 44px rgba(18, 10, 5, 0.34);
+
+  /* Layout */
+  --container-max: 1120px;
+  --container-narrow: 800px;
+  --space-section: clamp(2.6rem, 5vw, 4.4rem);
+}
