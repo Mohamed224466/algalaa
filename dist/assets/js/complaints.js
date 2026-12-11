@@ -63,6 +63,41 @@
     const submitBtn = form.querySelector('[data-complaint-submit]');
     const feedbackEl = form.querySelector('[data-complaint-feedback]');
 
+    // Live-sync branches dropdown from /data/settings.json (so Cloudflare D1 branch additions appear immediately!)
+    fetch('/data/settings.json', { headers: { Accept: 'application/json' } })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (settings) {
+        if (!settings || !Array.isArray(settings.branches) || settings.branches.length < 2) return;
+        let sel = form.querySelector('select[name="branch"]');
+        if (!sel) {
+          const wrap = document.createElement('div');
+          wrap.className = 'form-field';
+          const lbl = document.createElement('label');
+          lbl.setAttribute('for', form.id + '-branch');
+          lbl.innerHTML = 'الفرع <span class="required-mark" aria-hidden="true">*</span>';
+          sel = document.createElement('select');
+          sel.id = form.id + '-branch';
+          sel.name = 'branch';
+          sel.required = true;
+          wrap.appendChild(lbl);
+          wrap.appendChild(sel);
+          const msgField = messageInput && messageInput.closest('.form-field');
+          if (msgField && msgField.parentNode) {
+            msgField.parentNode.insertBefore(wrap, msgField);
+          }
+        }
+        const prevVal = sel.value;
+        sel.innerHTML = '<option value="">اختر الفرع...</option>';
+        settings.branches.forEach(function (b) {
+          const opt = document.createElement('option');
+          opt.value = b.name;
+          opt.textContent = b.name + ' — ' + b.address;
+          sel.appendChild(opt);
+        });
+        if (prevVal) sel.value = prevVal;
+      })
+      .catch(function () {});
+
     let selectedImages = [];
 
     function showError(text) {
@@ -168,9 +203,10 @@
     form.addEventListener('submit', async function (event) {
       event.preventDefault();
 
+      const liveBranchInput = form.querySelector('select[name="branch"]');
       const name = ((nameInput && nameInput.value) || '').trim();
       const phone = ((phoneInput && phoneInput.value) || '').trim();
-      const branch = ((branchInput && branchInput.value) || '').trim();
+      const branch = ((liveBranchInput && liveBranchInput.value) || '').trim();
       const message = ((messageInput && messageInput.value) || '').trim();
 
       if (name.length < 2) {
@@ -186,9 +222,9 @@
         return;
       }
 
-      if (branchInput && !branch) {
+      if (liveBranchInput && !branch) {
         showError('من فضلك اختر الفرع الخاص بالشكوى.');
-        branchInput.focus();
+        liveBranchInput.focus();
         return;
       }
 
