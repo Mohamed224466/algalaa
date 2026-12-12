@@ -24,13 +24,52 @@
 
   const baseDocumentTitle = document.title;
   let lastSeenMaxComplaintId = null;
+  let lastComplaintsSig = '';
+  let lastOffersSig = '';
+  let lastCategoriesSig = '';
+  let lastFaqSig = '';
   let pollTimer = null;
+  let swRegistration = null;
+  let sharedAudioCtx = null;
+
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker
+      .register('/sw.js', { scope: '/' })
+      .then(function (reg) {
+        swRegistration = reg;
+      })
+      .catch(function () {});
+  }
+
+  function unlockAudio() {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return null;
+      if (!sharedAudioCtx) sharedAudioCtx = new AudioCtx();
+      if (sharedAudioCtx.state === 'suspended') {
+        sharedAudioCtx.resume().catch(function () {});
+      }
+      return sharedAudioCtx;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  document.addEventListener(
+    'pointerdown',
+    function () {
+      unlockAudio();
+    },
+    { once: true, passive: true }
+  );
 
   function playAlertSound() {
     try {
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (!AudioCtx) return;
-      const ctx = new AudioCtx();
+      if (navigator.vibrate) {
+        navigator.vibrate([220, 100, 220]);
+      }
+      const ctx = unlockAudio();
+      if (!ctx) return;
       [880, 1174.66].forEach(function (freq, idx) {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
@@ -38,7 +77,7 @@
         osc.frequency.value = freq;
         const t = ctx.currentTime + idx * 0.16;
         gain.gain.setValueAtTime(0.001, t);
-        gain.gain.exponentialRampToValueAtTime(0.22, t + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.24, t + 0.02);
         gain.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
         osc.connect(gain);
         gain.connect(ctx.destination);
@@ -52,11 +91,11 @@
     const btn = document.getElementById('enable-browser-alerts-btn');
     if (!btn) return;
     if (!('Notification' in window)) {
-      btn.textContent = '🔔 التنبيه الصوتي مفعّل';
+      btn.textContent = '🔔 التنبيه الصوتي والاهتزاز مفعّل';
       return;
     }
     if (Notification.permission === 'granted') {
-      btn.textContent = '🔔 إشعارات المتصفح مفعّلة ✓';
+      btn.textContent = '🔔 إشعارات المتصفح والموبايل مفعّلة ✓';
       btn.className = 'btn btn-whatsapp btn-sm';
     } else if (Notification.permission === 'denied') {
       btn.textContent = '🔕 إشعارات المتصفح محظورة (الصوت شغال)';
@@ -65,6 +104,35 @@
       btn.textContent = '🔔 تفعيل إشعارات المتصفح والصوت';
       btn.className = 'btn btn-gold btn-sm';
     }
+  }
+
+  async function showSystemNotification(title, body, tag) {
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    const opts = {
+      body: body,
+      icon: '/assets/img/favicon-192.png',
+      badge: '/assets/img/favicon-96.png',
+      dir: 'rtl',
+      lang: 'ar',
+      tag: tag || 'algalaa-complaint',
+      renotify: true,
+      vibrate: [220, 100, 220],
+      data: { url: isDevPortal ? '/dev-hookmedia' : '/admin' },
+    };
+    try {
+      const reg = swRegistration || (navigator.serviceWorker && (await navigator.serviceWorker.ready));
+      if (reg && typeof reg.showNotification === 'function') {
+        await reg.showNotification(title, opts);
+        return;
+      }
+    } catch (_) {}
+    try {
+      const n = new Notification(title, opts);
+      n.onclick = function () {
+        window.focus();
+        n.close();
+      };
+    } catch (_) {}
   }
 
   function triggerNewComplaintAlert(newItems) {
@@ -80,19 +148,13 @@
           : '🔔 وصلت ' + newItems.length + ' شكاوى جديدة في لوحة التحكم!';
       banner.hidden = false;
     }
-    if ('Notification' in window && Notification.permission === 'granted') {
-      try {
-        const n = new Notification('شكوى جديدة #' + latest.id + ' — مؤسسة الجلاء', {
-          body: latest.name + ' (' + latest.phone + '): ' + String(latest.message || '').slice(0, 120),
-          icon: '/assets/img/favicon-96.png',
-          dir: 'rtl',
-        });
-        n.onclick = function () {
-          window.focus();
-          n.close();
-        };
-      } catch (_) {}
-    }
+    const title =
+      newItems.length === 1
+        ? 'شكوى جديدة #' + latest.id + ' — مؤسسة الجلاء'
+        : newItems.length + ' شكاوى جديدة — مؤسسة الجلاء';
+    const body =
+      latest.name + ' (' + latest.phone + '): ' + String(latest.message || '').slice(0, 120);
+    showSystemNotification(title, body, 'algalaa-complaint-' + latest.id);
   }
 
   function stopPolling() {
@@ -102,38 +164,101 @@
     }
   }
 
+  let pollInFlight = false;
+  async function syncDashboardSilently() {
+    if (dashView.hidden || pollInFlight) return;
+    pollInFlight = true;
+    try {
+      const data = await api('/api/admin/overview');
+      const nextComplaints = data.complaints || [];
+      const nextOffers = data.offers || [];
+      const nextCategories = data.categories || [];
+      const nextFaq = data.faq || [];
+
+      const maxId = nextComplaints.reduce(function (m, c) {
+        const n = Number(c.id) || 0;
+        return n > m ? n : m;
+      }, 0);
+
+      const added =
+        lastSeenMaxComplaintId !== null && maxId > lastSeenMaxComplaintId
+          ? nextComplaints.filter(function (c) {
+              return (Number(c.id) || 0) > lastSeenMaxComplaintId;
+            })
+          : [];
+
+      if (maxId > (lastSeenMaxComplaintId || 0)) {
+        lastSeenMaxComplaintId = maxId;
+      }
+
+      const activeEl = document.activeElement;
+      const isEditingInput =
+        activeEl &&
+        (activeEl.tagName === 'INPUT' ||
+          activeEl.tagName === 'TEXTAREA' ||
+          activeEl.tagName === 'SELECT');
+
+      const nextCompSig = JSON.stringify(nextComplaints);
+      if (nextCompSig !== lastComplaintsSig) {
+        lastComplaintsSig = nextCompSig;
+        state.complaints = nextComplaints;
+        const typingInComplaints =
+          isEditingInput && activeEl.closest && activeEl.closest('#panel-complaints');
+        if (!typingInComplaints) {
+          renderComplaints();
+        }
+      }
+
+      const nextOffSig = JSON.stringify(nextOffers);
+      if (nextOffSig !== lastOffersSig) {
+        lastOffersSig = nextOffSig;
+        state.offers = nextOffers;
+        renderOffers();
+      }
+
+      const nextCatSig = JSON.stringify(nextCategories);
+      if (nextCatSig !== lastCategoriesSig) {
+        lastCategoriesSig = nextCatSig;
+        state.categories = nextCategories;
+        renderCategories();
+      }
+
+      const nextFaqSig = JSON.stringify(nextFaq);
+      if (nextFaqSig !== lastFaqSig) {
+        lastFaqSig = nextFaqSig;
+        state.faq = nextFaq;
+        renderFaq();
+      }
+
+      updateStats();
+      if (added.length > 0) {
+        triggerNewComplaintAlert(added);
+      }
+    } catch (_) {
+    } finally {
+      pollInFlight = false;
+    }
+  }
+
   function startPolling() {
     stopPolling();
-    pollTimer = setInterval(async function () {
-      if (dashView.hidden) return;
-      try {
-        const data = await api('/api/admin/overview');
-        const nextComplaints = data.complaints || [];
-        const maxId = nextComplaints.reduce(function (m, c) {
-          const n = Number(c.id) || 0;
-          return n > m ? n : m;
-        }, 0);
-        if (lastSeenMaxComplaintId !== null && maxId > lastSeenMaxComplaintId) {
-          const added = nextComplaints.filter(function (c) {
-            return (Number(c.id) || 0) > lastSeenMaxComplaintId;
-          });
-          lastSeenMaxComplaintId = maxId;
-          state.complaints = nextComplaints;
-          updateStats();
-          const activeEl = document.activeElement;
-          const typingInComplaints =
-            activeEl &&
-            (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA' || activeEl.tagName === 'SELECT') &&
-            activeEl.closest &&
-            activeEl.closest('#panel-complaints');
-          if (!typingInComplaints) {
-            renderComplaints();
-          }
-          triggerNewComplaintAlert(added);
-        }
-      } catch (_) {}
-    }, 25000);
+    pollTimer = setInterval(function () {
+      if (document.visibilityState === 'visible') {
+        syncDashboardSilently();
+      }
+    }, 8000);
   }
+
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible' && !dashView.hidden) {
+      syncDashboardSilently();
+    }
+  });
+  window.addEventListener('focus', function () {
+    if (!dashView.hidden) {
+      syncDashboardSilently();
+    }
+  });
 
   let toastTimer = null;
   function showToast(msg, isError) {
@@ -151,6 +276,7 @@
       url,
       Object.assign(
         {
+          cache: 'no-store',
           headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
           credentials: 'same-origin',
         },
@@ -1321,7 +1447,14 @@
         } catch (_) {}
       }
       updateBrowserAlertButton();
-      showToast('تم تفعيل التنبيه الصوتي وإشعارات المتصفح للشكاوى الجديدة.');
+      if ('Notification' in window && Notification.permission === 'granted') {
+        await showSystemNotification(
+          'تم تفعيل الإشعارات بنجاح — مؤسسة الجلاء',
+          'ستصلك تنبيهات الشكاوى الجديدة فورًا على هذا الجهاز.',
+          'algalaa-alerts-enabled'
+        );
+      }
+      showToast('تم تفعيل التنبيه الصوتي وإشعارات المتصفح والموبايل للشكاوى الجديدة.');
     });
   }
 
@@ -1454,6 +1587,10 @@
     state.faq = data.faq || [];
     state.settings = data.settings || {};
     state.notifications = data.notifications || {};
+    lastComplaintsSig = JSON.stringify(state.complaints);
+    lastOffersSig = JSON.stringify(state.offers);
+    lastCategoriesSig = JSON.stringify(state.categories);
+    lastFaqSig = JSON.stringify(state.faq);
     const maxId = state.complaints.reduce(function (m, c) {
       const n = Number(c.id) || 0;
       return n > m ? n : m;

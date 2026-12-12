@@ -89,8 +89,9 @@ export async function build() {
   await copyDir(path.join(SRC, 'assets', 'img'), path.join(DIST, 'assets', 'img'));
   await copyDir(path.join(SRC, 'data'), path.join(DIST, 'data'));
 
-  // Root /favicon.ico and /site.webmanifest for Google Search favicon discovery
+  // Root /favicon.ico, /sw.js, and /site.webmanifest for Google Search & mobile notifications
   await fs.copyFile(path.join(SRC, 'assets', 'img', 'favicon.ico'), path.join(DIST, 'favicon.ico'));
+  await fs.copyFile(path.join(SRC, 'assets', 'js', 'sw.js'), path.join(DIST, 'sw.js'));
   await fs.writeFile(
     path.join(DIST, 'site.webmanifest'),
     JSON.stringify(

@@ -205,35 +205,91 @@
   refreshStaticCardStatuses();
   updateCountsAndFilter();
 
-  fetch(endpoint, { cache: 'no-store', headers: { Accept: 'application/json' } })
-    .then(function (res) {
-      if (!res.ok) return null;
-      return res.json();
-    })
-    .then(function (payload) {
-      if (!payload || !Array.isArray(payload.offers)) return;
-      const today = getTodayCairoIso();
-      let list = payload.offers.slice().sort(function (a, b) {
-        const ra = (STATUS_META[computeStatus(a, today)] || STATUS_META.active).rank;
-        const rb = (STATUS_META[computeStatus(b, today)] || STATUS_META.active).rank;
-        return ra - rb;
-      });
-      if (limit > 0) list = list.slice(0, limit);
+  let lastRenderedPayloadSig = null;
+  let offersSyncInFlight = false;
 
-      const fragment = document.createDocumentFragment();
-      list.forEach(function (offer) {
-        fragment.appendChild(createOfferElement(offer, today));
+  function showLiveUpdateToast() {
+    let toast = document.querySelector('[data-offers-live-toast]');
+    if (!toast) {
+      toast = document.createElement('div');
+      toast.setAttribute('data-offers-live-toast', '');
+      toast.setAttribute('role', 'status');
+      toast.style.cssText =
+        'position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:999;' +
+        'background:#170f09;color:#f5ebd6;border:1px solid #d2a44c;border-radius:999px;' +
+        'padding:0.55rem 1.25rem;font-weight:700;font-size:0.9rem;box-shadow:0 10px 28px rgba(0,0,0,0.28);';
+      document.body.appendChild(toast);
+    }
+    toast.textContent = '✨ تم تحديث العروض الآن';
+    toast.hidden = false;
+    clearTimeout(toast._hideTimer);
+    toast._hideTimer = setTimeout(function () {
+      toast.hidden = true;
+    }, 4000);
+  }
+
+  function syncOffers(isAutoPoll) {
+    if (offersSyncInFlight) return;
+    offersSyncInFlight = true;
+    fetch(endpoint, { cache: 'no-store', headers: { Accept: 'application/json' } })
+      .then(function (res) {
+        if (!res.ok) return null;
+        return res.json();
+      })
+      .then(function (payload) {
+        if (!payload || !Array.isArray(payload.offers)) return;
+        const today = getTodayCairoIso();
+        let list = payload.offers.slice().sort(function (a, b) {
+          const ra = (STATUS_META[computeStatus(a, today)] || STATUS_META.active).rank;
+          const rb = (STATUS_META[computeStatus(b, today)] || STATUS_META.active).rank;
+          return ra - rb;
+        });
+        if (limit > 0) list = list.slice(0, limit);
+
+        const sig = JSON.stringify(list) + '|' + today;
+        if (sig === lastRenderedPayloadSig) return;
+        const hadPreviousSync = lastRenderedPayloadSig !== null;
+        lastRenderedPayloadSig = sig;
+
+        const fragment = document.createDocumentFragment();
+        list.forEach(function (offer) {
+          fragment.appendChild(createOfferElement(offer, today));
+        });
+        grid.innerHTML = '';
+        if (list.length > 0) {
+          grid.appendChild(fragment);
+        } else if (!emptyState) {
+          const emptyMsg = document.createElement('p');
+          emptyMsg.className = 'section-subtitle';
+          emptyMsg.textContent = 'لا توجد عروض متاحة حاليًا — تابعنا قريبًا لأحدث العروض.';
+          grid.appendChild(emptyMsg);
+        }
+        updateCountsAndFilter();
+        if (isAutoPoll && hadPreviousSync) {
+          showLiveUpdateToast();
+        }
+      })
+      .catch(function () {})
+      .finally(function () {
+        offersSyncInFlight = false;
       });
-      grid.innerHTML = '';
-      if (list.length > 0) {
-        grid.appendChild(fragment);
-      } else if (!emptyState) {
-        const emptyMsg = document.createElement('p');
-        emptyMsg.className = 'section-subtitle';
-        emptyMsg.textContent = 'لا توجد عروض متاحة حاليًا — تابعنا قريبًا لأحدث العروض.';
-        grid.appendChild(emptyMsg);
-      }
-      updateCountsAndFilter();
-    })
-    .catch(function () {});
+  }
+
+  syncOffers(false);
+
+  // Auto-refresh offers live every 12 seconds while tab is visible (and on tab focus)
+  setInterval(function () {
+    if (document.visibilityState === 'visible') {
+      syncOffers(true);
+    }
+  }, 12000);
+
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') {
+      syncOffers(true);
+    }
+  });
+  window.addEventListener('focus', function () {
+    syncOffers(true);
+  });
 })();
