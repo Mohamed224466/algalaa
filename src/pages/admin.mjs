@@ -15,7 +15,9 @@ export function renderAdminPage({ mode = 'admin' } = {}) {
   <title>${escapeHtml(pageTitle)}</title>
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#170F09">
-  <link rel="icon" type="image/png" href="${SITE.images.favicon}">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="48x48" href="/assets/img/favicon-48.png">
+  <link rel="icon" type="image/png" sizes="96x96" href="/assets/img/favicon-96.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Changa:wght@400;600;700&family=El+Messiri:wght@600;700&display=swap" rel="stylesheet">
@@ -101,6 +103,10 @@ export function renderAdminPage({ mode = 'admin' } = {}) {
       </div>
 
       <div id="admin-toast" class="admin-toast" role="status" aria-live="polite" hidden></div>
+      <div id="new-complaint-banner" class="admin-alert-banner" role="alert" hidden>
+        <span id="new-complaint-banner-text">🔔 وصلت شكوى جديدة من الموقع!</span>
+        <button type="button" class="btn btn-gold btn-sm" id="new-complaint-banner-btn">عرض الشكاوى الآن</button>
+      </div>
 
       <nav class="admin-tabs" role="tablist" aria-label="أقسام لوحة التحكم">
         <button type="button" class="admin-tab is-active" role="tab" aria-selected="true" data-tab="complaints">
@@ -132,6 +138,7 @@ export function renderAdminPage({ mode = 'admin' } = {}) {
         <div class="admin-panel-head">
           <h2>الشكاوى الواردة من الموقع</h2>
           <div class="admin-panel-tools">
+            <button type="button" class="btn btn-gold btn-sm" id="enable-browser-alerts-btn">🔔 تفعيل إشعارات المتصفح والصوت</button>
             <select id="complaints-status-filter" aria-label="تصفية الشكاوى حسب الحالة">
               <option value="all">كل الحالات</option>
               <option value="new">جديدة</option>
@@ -182,7 +189,16 @@ export function renderAdminPage({ mode = 'admin' } = {}) {
                 <input type="text" id="offer-price" name="price" placeholder="مثال: خصم 15% في الفرع">
               </div>
               <div class="form-field">
-                <label for="offer-image">صورة العرض</label>
+                <label for="offer-image-file">رفع صورة للعرض من التليفون أو الجهاز (اختياري)</label>
+                <input type="file" id="offer-image-file" accept="image/*">
+                <span class="field-hint">تقدر تصوّر بالكاميرا أو تختار صورة من المعرض — بتتضغط تلقائيًا وتظهر فورًا في العرض.</span>
+                <div id="offer-image-preview-wrap" class="offer-upload-preview" hidden>
+                  <img id="offer-image-preview" src="" alt="معاينة صورة العرض">
+                  <button type="button" class="btn btn-danger btn-sm" id="offer-image-clear">إزالة الصورة المرفوعة</button>
+                </div>
+              </div>
+              <div class="form-field">
+                <label for="offer-image">أو اختر صورة جاهزة للعرض</label>
                 <select id="offer-image" name="image">
                   <option value="/assets/img/showcase-nuts.webp">صورة المكسرات والتمور</option>
                   <option value="/assets/img/showcase-grains.webp">صورة البقوليات والحبوب</option>
@@ -353,6 +369,46 @@ export function renderAdminPage({ mode = 'admin' } = {}) {
               <button type="submit" class="btn btn-gold">إضافة الفرع وتحديث الموقع</button>
             </form>
           </div>
+        </div>
+
+        <div class="surface-card" style="margin-top:1.5rem">
+          <h2>🔔 تنبيهات وإشعارات الشكاوى الجديدة (موبايل + إيميل)</h2>
+          <p class="form-intro">
+            علشان تعرف فورًا أول ما عميل يبعت شكوى جديدة حتى لو المتصفح مقفول، فعّل أي وسيلة من دول (كلهم مجانيين 100%):
+          </p>
+          <form id="admin-notifications-form" class="complaints-form">
+            <div class="form-field">
+              <label for="notif-ntfyTopic">1️⃣ إشعار فوري على الموبايل (تطبيق ntfy المجاني — الأسرع والأسهل)</label>
+              <input type="text" id="notif-ntfyTopic" dir="ltr" placeholder="مثال: algalaa-alerts-1960">
+              <span class="field-hint">
+                نزّل تطبيق <strong>ntfy</strong> المجاني على Android أو iPhone، اضغط (+) واكتب نفس اسم القناة السرية اللي هتكتبها هنا — وهيرن إشعار فوري على موبايلك في ثانية أول ما توصل أي شكوى!
+              </span>
+            </div>
+
+            <div class="form-field">
+              <label for="notif-web3formsKey">2️⃣ تنبيه على الإيميل Gmail (مجاني عبر Web3Forms Access Key)</label>
+              <input type="text" id="notif-web3formsKey" dir="ltr" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx">
+              <span class="field-hint">
+                ادخل على <a href="https://web3forms.com/#start" target="_blank" rel="noopener noreferrer">web3forms.com</a> واكتب إيميلك، هيوصلك <strong>Access Key</strong> مجاني في ثانية — الصقه هنا وهتوصلك كل شكوى جديدة على الإيميل فورًا.
+              </span>
+            </div>
+
+            <div class="admin-row-2">
+              <div class="form-field">
+                <label for="notif-tgToken">3️⃣ تيليجرام Bot Token (اختياري)</label>
+                <input type="text" id="notif-tgToken" dir="ltr" placeholder="123456:ABC-DEF...">
+              </div>
+              <div class="form-field">
+                <label for="notif-tgChatId">تيليجرام Chat ID (اختياري)</label>
+                <input type="text" id="notif-tgChatId" dir="ltr" placeholder="123456789">
+              </div>
+            </div>
+
+            <div class="admin-form-buttons">
+              <button type="submit" class="btn btn-primary">حفظ إعدادات التنبيهات</button>
+              <button type="button" class="btn btn-gold" id="test-notifications-btn">إرسال تنبيه تجريبي الآن</button>
+            </div>
+          </form>
         </div>
 
         ${

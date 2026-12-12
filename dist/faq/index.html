@@ -27,9 +27,14 @@
   <meta name="twitter:description" content="أسئلة العملاء عن مؤسسة الجلاء: المواعيد، التوصيل، الجملة، وطرق الطلب.">
   <meta name="twitter:image" content="https://algalaa.com/assets/img/og-image.jpg">
 
-  <!-- Icons -->
-  <link rel="icon" type="image/png" href="/assets/img/favicon.png">
-  <link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png">
+  <!-- Icons (Google Search requires multiples of 48px + root /favicon.ico) -->
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="48x48" href="/assets/img/favicon-48.png">
+  <link rel="icon" type="image/png" sizes="96x96" href="/assets/img/favicon-96.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="/assets/img/favicon-192.png">
+  <link rel="shortcut icon" href="/favicon.ico">
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/img/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
 
   <!-- Crisp Arabic Fonts: El Messiri (Heritage Display) + Changa (Clean Mobile UI) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -52,7 +57,15 @@
   "@type": "LocalBusiness",
   "@id": "https://algalaa.com/#localbusiness",
   "name": "مؤسسة الجلاء",
-  "alternateName": "Algalaa",
+  "alternateName": [
+    "مقلة الجلاء",
+    "بقالة الجلاء",
+    "محمصة الجلاء",
+    "مقلة وبقالة الجلاء",
+    "مقلة الجلاء كفر صقر",
+    "بقالة الجلاء كفر صقر",
+    "Algalaa"
+  ],
   "description": "مؤسسة الجلاء في كفر صقر، منذ 1960. مكسرات وبقوليات وتوابل ومستلزمات موسمية، جملة وقطاعي، بجودة لما لها تاريخ.",
   "slogan": "جودة لما لها تاريخ",
   "foundingDate": "1960",
@@ -106,6 +119,14 @@
   "@context": "https://schema.org",
   "@type": "FAQPage",
   "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "هل مؤسسة الجلاء هي نفسها مقلة الجلاء وبقالة الجلاء في كفر صقر؟",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "نعم، مؤسسة الجلاء هي الاسم الرسمي الحديث الذي يجمع مقلة ومحمصة الجلاء وبقالة الجلاء المعروفة في كفر صقر منذ عام 1960 بشارع الجلاء بجوار عمر أفندي."
+      }
+    },
     {
       "@type": "Question",
       "name": "ما هي مواعيد العمل في مؤسسة الجلاء بكفر صقر؟",
@@ -269,19 +290,35 @@
         </div>
 
         <div class="faq-list" data-faq-list>
-          <article class="faq-item is-open" id="faq-hours" data-faq-id="hours">
+          <article class="faq-item is-open" id="faq-brand-names" data-faq-id="brand-names">
   <h3 class="faq-question">
     <button
       type="button"
       class="faq-trigger"
       aria-expanded="true"
-      aria-controls="faq-panel-hours"
+      aria-controls="faq-panel-brand-names"
     >
-      <span>ما هي مواعيد العمل في مؤسسة الجلاء بكفر صقر؟</span>
+      <span>هل مؤسسة الجلاء هي نفسها مقلة الجلاء وبقالة الجلاء في كفر صقر؟</span>
       <span class="faq-toggle-icon" aria-hidden="true">−</span>
     </button>
   </h3>
-  <div id="faq-panel-hours" class="faq-panel">
+  <div id="faq-panel-brand-names" class="faq-panel">
+    <p>نعم، مؤسسة الجلاء هي الاسم الرسمي الحديث الذي يجمع مقلة ومحمصة الجلاء وبقالة الجلاء المعروفة في كفر صقر منذ عام 1960 بشارع الجلاء بجوار عمر أفندي.</p>
+  </div>
+</article>
+<article class="faq-item" id="faq-hours" data-faq-id="hours">
+  <h3 class="faq-question">
+    <button
+      type="button"
+      class="faq-trigger"
+      aria-expanded="false"
+      aria-controls="faq-panel-hours"
+    >
+      <span>ما هي مواعيد العمل في مؤسسة الجلاء بكفر صقر؟</span>
+      <span class="faq-toggle-icon" aria-hidden="true">+</span>
+    </button>
+  </h3>
+  <div id="faq-panel-hours" class="faq-panel" data-collapsed-init>
     <p>نستقبلكم يوميًا من السبت إلى الخميس من الساعة 9:00 صباحًا حتى 11:00 مساءً، ويوم الجمعة من الساعة 1:00 ظهرًا حتى 11:00 مساءً في فرعنا بشارع الجلاء بجوار عمر أفندي، كفر صقر، الشرقية.</p>
   </div>
 </article>

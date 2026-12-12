@@ -49,11 +49,46 @@ async function main() {
     .webp({ quality: 88, alphaQuality: 95 })
     .toFile(path.join(OUT_DIR, 'logo-algalaa-sm.webp'));
 
-  // Favicon (64x64 transparent PNG) & Apple Touch Icon (180x180 on papyrus)
-  await sharp(rawCircle)
-    .resize(64, 64, { kernel: 'lanczos3' })
-    .png({ compressionLevel: 9 })
-    .toFile(path.join(OUT_DIR, 'favicon.png'));
+  // Favicons matching Google Search guidelines (multiples of 48px + /favicon.ico)
+  const fav32 = await sharp(rawCircle).resize(32, 32, { kernel: 'lanczos3' }).png({ compressionLevel: 9 }).toBuffer();
+  const fav48 = await sharp(rawCircle).resize(48, 48, { kernel: 'lanczos3' }).png({ compressionLevel: 9 }).toBuffer();
+  const fav96 = await sharp(rawCircle).resize(96, 96, { kernel: 'lanczos3' }).png({ compressionLevel: 9 }).toBuffer();
+  const fav192 = await sharp(rawCircle).resize(192, 192, { kernel: 'lanczos3' }).png({ compressionLevel: 9 }).toBuffer();
+
+  await fs.writeFile(path.join(OUT_DIR, 'favicon-48.png'), fav48);
+  await fs.writeFile(path.join(OUT_DIR, 'favicon-96.png'), fav96);
+  await fs.writeFile(path.join(OUT_DIR, 'favicon-192.png'), fav192);
+  await fs.writeFile(path.join(OUT_DIR, 'favicon.png'), fav96);
+
+  // Build standard multi-size PNG-in-ICO file (48x48 + 32x32)
+  function buildIcoBuffer(entries) {
+    const header = Buffer.alloc(6);
+    header.writeUInt16LE(0, 0);
+    header.writeUInt16LE(1, 2);
+    header.writeUInt16LE(entries.length, 4);
+    const dir = Buffer.alloc(entries.length * 16);
+    let offset = 6 + entries.length * 16;
+    entries.forEach((e, idx) => {
+      const p = idx * 16;
+      dir.writeUInt8(e.size >= 256 ? 0 : e.size, p);
+      dir.writeUInt8(e.size >= 256 ? 0 : e.size, p + 1);
+      dir.writeUInt8(0, p + 2);
+      dir.writeUInt8(0, p + 3);
+      dir.writeUInt16LE(1, p + 4);
+      dir.writeUInt16LE(32, p + 6);
+      dir.writeUInt32LE(e.buf.length, p + 8);
+      dir.writeUInt32LE(offset, p + 12);
+      offset += e.buf.length;
+    });
+    return Buffer.concat([header, dir, ...entries.map((e) => e.buf)]);
+  }
+  await fs.writeFile(
+    path.join(OUT_DIR, 'favicon.ico'),
+    buildIcoBuffer([
+      { size: 48, buf: fav48 },
+      { size: 32, buf: fav32 },
+    ])
+  );
 
   const touchLogo = await sharp(rawCircle).resize(156, 156, { kernel: 'lanczos3' }).png().toBuffer();
   await sharp({

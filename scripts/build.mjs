@@ -89,6 +89,32 @@ export async function build() {
   await copyDir(path.join(SRC, 'assets', 'img'), path.join(DIST, 'assets', 'img'));
   await copyDir(path.join(SRC, 'data'), path.join(DIST, 'data'));
 
+  // Root /favicon.ico and /site.webmanifest for Google Search favicon discovery
+  await fs.copyFile(path.join(SRC, 'assets', 'img', 'favicon.ico'), path.join(DIST, 'favicon.ico'));
+  await fs.writeFile(
+    path.join(DIST, 'site.webmanifest'),
+    JSON.stringify(
+      {
+        name: SITE.name,
+        short_name: SITE.name,
+        lang: 'ar',
+        dir: 'rtl',
+        start_url: '/',
+        display: 'standalone',
+        theme_color: '#170F09',
+        background_color: '#F5EBD6',
+        icons: [
+          { src: '/assets/img/favicon-48.png', sizes: '48x48', type: 'image/png' },
+          { src: '/assets/img/favicon-96.png', sizes: '96x96', type: 'image/png' },
+          { src: '/assets/img/favicon-192.png', sizes: '192x192', type: 'image/png' },
+        ],
+      },
+      null,
+      2
+    ),
+    'utf8'
+  );
+
   // Render all 6 public SEO routes + Admin panel + 404
   await writeRoute(
     '/',

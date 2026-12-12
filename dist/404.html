@@ -27,9 +27,14 @@
   <meta name="twitter:description" content="الصفحة المطلوبة غير موجودة على موقع مؤسسة الجلاء.">
   <meta name="twitter:image" content="https://algalaa.com/assets/img/og-image.jpg">
 
-  <!-- Icons -->
-  <link rel="icon" type="image/png" href="/assets/img/favicon.png">
-  <link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png">
+  <!-- Icons (Google Search requires multiples of 48px + root /favicon.ico) -->
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="48x48" href="/assets/img/favicon-48.png">
+  <link rel="icon" type="image/png" sizes="96x96" href="/assets/img/favicon-96.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="/assets/img/favicon-192.png">
+  <link rel="shortcut icon" href="/favicon.ico">
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/img/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
 
   <!-- Crisp Arabic Fonts: El Messiri (Heritage Display) + Changa (Clean Mobile UI) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -52,7 +57,15 @@
   "@type": "LocalBusiness",
   "@id": "https://algalaa.com/#localbusiness",
   "name": "مؤسسة الجلاء",
-  "alternateName": "Algalaa",
+  "alternateName": [
+    "مقلة الجلاء",
+    "بقالة الجلاء",
+    "محمصة الجلاء",
+    "مقلة وبقالة الجلاء",
+    "مقلة الجلاء كفر صقر",
+    "بقالة الجلاء كفر صقر",
+    "Algalaa"
+  ],
   "description": "مؤسسة الجلاء في كفر صقر، منذ 1960. مكسرات وبقوليات وتوابل ومستلزمات موسمية، جملة وقطاعي، بجودة لما لها تاريخ.",
   "slogan": "جودة لما لها تاريخ",
   "foundingDate": "1960",
@@ -271,5 +284,6 @@
 </footer>
   <script src="/assets/js/config.js" defer></script>
   <script src="/assets/js/main.js" defer></script>
+  <script src="/assets/js/data-sync.js" defer></script>
 </body>
 </html>

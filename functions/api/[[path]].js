@@ -30,6 +30,12 @@ async function ensureSchema(db) {
       data_base64 TEXT NOT NULL,
       created_at TEXT NOT NULL
     )`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS offer_images (
+      id TEXT PRIMARY KEY,
+      mime_type TEXT NOT NULL,
+      data_base64 TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    )`),
     db.prepare(`CREATE TABLE IF NOT EXISTS kv_store (
       key TEXT PRIMARY KEY,
       value_json TEXT NOT NULL,
@@ -208,6 +214,139 @@ function makeSlugId(prefix) {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
 }
 
+async function saveOfferImageFromDataUrl(db, dataUrl) {
+  const entry = String(dataUrl || '').trim();
+  const match = entry.match(/^data:(image\/(?:jpeg|jpg|png|webp));base64,([A-Za-z0-9+/=]+)$/);
+  if (!match) return null;
+  const mimeType = match[1] === 'image/jpg' ? 'image/jpeg' : match[1];
+  const base64 = match[2];
+  if (base64.length > 900_000) {
+    throw new Error('حجم الصورة كبير جدًا. اختر صورة أصغر أو أعد المحاولة.');
+  }
+  const ext = mimeType === 'image/png' ? 'png' : mimeType === 'image/webp' ? 'webp' : 'jpg';
+  const imgId = `${makeSlugId('offer-img')}.${ext}`;
+  await db
+    .prepare(`INSERT INTO offer_images (id, mime_type, data_base64, created_at) VALUES (?, ?, ?, ?)`)
+    .bind(imgId, mimeType, base64, new Date().toISOString())
+    .run();
+  return `/api/offer-images/${imgId}`;
+}
+
+async function dispatchComplaintAlerts(notifConfig, complaint) {
+  const results = [];
+  if (!notifConfig || typeof notifConfig !== 'object') return results;
+
+  const title = `شكوى جديدة #${complaint.id} — مؤسسة الجلاء`;
+  const lines = [
+    `رقم الشكوى: #${complaint.id}`,
+    `العميل: ${complaint.name}`,
+    `الموبايل: ${complaint.phone}`,
+    complaint.branch ? `الفرع: ${complaint.branch}` : null,
+    complaint.imagesCount ? `عدد الصور المرفقة: ${complaint.imagesCount}` : null,
+    `التفاصيل: ${complaint.message}`,
+    `لوحة التحكم: https://algalaa.com/admin`,
+  ].filter(Boolean);
+  const bodyText = lines.join('\n');
+
+  const tasks = [];
+
+  // 1. ntfy.sh Instant Phone Push (Free iOS/Android app, zero API key)
+  const ntfyTopic = String(notifConfig.ntfyTopic || '')
+    .trim()
+    .replace(/[^a-zA-Z0-9_-]/g, '');
+  if (ntfyTopic) {
+    tasks.push(
+      fetch(`https://ntfy.sh/${encodeURIComponent(ntfyTopic)}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'text/plain; charset=utf-8',
+          Title: `New Complaint #${complaint.id} - Algalaa`,
+          Priority: 'high',
+          Tags: 'bell,warning',
+          Click: 'https://algalaa.com/admin',
+        },
+        body: `${title}\n${bodyText}`,
+      })
+        .then((r) => results.push({ channel: 'ntfy', ok: r.ok, status: r.status }))
+        .catch((err) => results.push({ channel: 'ntfy', ok: false, error: String(err.message || err) }))
+    );
+  }
+
+  // 2. Telegram Bot Instant Push
+  const tgToken = String(notifConfig.telegramBotToken || '').trim();
+  const tgChat = String(notifConfig.telegramChatId || '').trim();
+  if (tgToken && tgChat) {
+    tasks.push(
+      fetch(`https://api.telegram.org/bot${encodeURIComponent(tgToken)}/sendMessage`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          chat_id: tgChat,
+          text: `🔔 ${title}\n\n${bodyText}`,
+          disable_web_page_preview: true,
+        }),
+      })
+        .then((r) => results.push({ channel: 'telegram', ok: r.ok, status: r.status }))
+        .catch((err) =>
+          results.push({ channel: 'telegram', ok: false, error: String(err.message || err) })
+        )
+    );
+  }
+
+  // 3. Free Email via Web3Forms (access_key from web3forms.com)
+  const web3Key = String(notifConfig.web3formsKey || '').trim();
+  if (web3Key) {
+    tasks.push(
+      fetch('https://api.web3forms.com/submit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({
+          access_key: web3Key,
+          subject: title,
+          from_name: 'نظام شكاوى مؤسسة الجلاء',
+          name: complaint.name,
+          phone: complaint.phone,
+          branch: complaint.branch || 'الفرع الرئيسي',
+          complaint_id: `#${complaint.id}`,
+          message: bodyText,
+        }),
+      })
+        .then((r) => results.push({ channel: 'email_web3forms', ok: r.ok, status: r.status }))
+        .catch((err) =>
+          results.push({ channel: 'email_web3forms', ok: false, error: String(err.message || err) })
+        )
+    );
+  }
+
+  // 4. Optional Email via Resend API
+  const resendKey = String(notifConfig.resendApiKey || '').trim();
+  const emailTo = String(notifConfig.emailTo || '').trim();
+  if (resendKey && emailTo) {
+    tasks.push(
+      fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${resendKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          from: 'مؤسسة الجلاء <onboarding@resend.dev>',
+          to: [emailTo],
+          subject: title,
+          text: `${title}\n\n${bodyText}`,
+        }),
+      })
+        .then((r) => results.push({ channel: 'email_resend', ok: r.ok, status: r.status }))
+        .catch((err) =>
+          results.push({ channel: 'email_resend', ok: false, error: String(err.message || err) })
+        )
+    );
+  }
+
+  await Promise.allSettled(tasks);
+  return results;
+}
+
 async function readComplaintsWithImages(db) {
   const rows = (await db.prepare(`SELECT * FROM complaints ORDER BY id DESC`).all()).results || [];
   const imgs =
@@ -341,10 +480,49 @@ export async function onRequest(context) {
       savedCount++;
     }
 
+    // Fire configured push/email/telegram notifications in the background (never blocks submission)
+    const notifConfig = await getKv(db, 'notifications');
+    if (notifConfig) {
+      const alertPromise = dispatchComplaintAlerts(notifConfig, {
+        id: String(complaintId),
+        name,
+        phone,
+        branch,
+        message,
+        imagesCount: savedCount,
+      });
+      if (typeof context.waitUntil === 'function') {
+        context.waitUntil(alertPromise);
+      } else {
+        await alertPromise;
+      }
+    }
+
     return jsonResponse(
       { ok: true, id: String(complaintId), imagesCount: savedCount, createdAt: now },
       201
     );
+  }
+
+  // ---- Public Offer Images (uploaded from phone/PC via Admin panel) ----
+  const offerImgMatch = pathname.match(/^\/api\/offer-images\/([a-zA-Z0-9._-]+)$/);
+  if (offerImgMatch && method === 'GET') {
+    const imgId = offerImgMatch[1];
+    const row = await db
+      .prepare(`SELECT mime_type, data_base64 FROM offer_images WHERE id = ?`)
+      .bind(imgId)
+      .first();
+    if (!row) return jsonResponse({ error: 'الصورة غير موجودة.' }, 404);
+    const binary = atob(row.data_base64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    return new Response(bytes, {
+      status: 200,
+      headers: {
+        'Content-Type': row.mime_type || 'image/jpeg',
+        'Cache-Control': 'public, max-age=31536000, immutable',
+      },
+    });
   }
 
   // ---- Public JSON mirrors ----
@@ -519,20 +697,64 @@ export async function onRequest(context) {
 
     // Overview
     if (pathname === '/api/admin/overview' && method === 'GET') {
-      const [complaints, offersData, categoriesData, faqData, settingsData] = await Promise.all([
-        readComplaintsWithImages(db),
-        loadDataWithStaticFallback(context, 'offers', 'offers.json'),
-        loadDataWithStaticFallback(context, 'categories', 'categories.json'),
-        loadDataWithStaticFallback(context, 'faq', 'faq.json'),
-        loadDataWithStaticFallback(context, 'settings', 'settings.json'),
-      ]);
+      const [complaints, offersData, categoriesData, faqData, settingsData, notificationsData] =
+        await Promise.all([
+          readComplaintsWithImages(db),
+          loadDataWithStaticFallback(context, 'offers', 'offers.json'),
+          loadDataWithStaticFallback(context, 'categories', 'categories.json'),
+          loadDataWithStaticFallback(context, 'faq', 'faq.json'),
+          loadDataWithStaticFallback(context, 'settings', 'settings.json'),
+          getKv(db, 'notifications'),
+        ]);
       return jsonResponse({
         complaints,
         offers: offersData.offers || [],
         categories: categoriesData.items || [],
         faq: faqData.items || [],
         settings: settingsData || {},
+        notifications: notificationsData || {},
       });
+    }
+
+    // Complaint Notification Settings (ntfy phone push, Telegram, Email)
+    if (pathname === '/api/admin/notifications' && method === 'PUT') {
+      const body = await readJson();
+      const next = {
+        ntfyTopic: String(body.ntfyTopic || '')
+          .trim()
+          .replace(/[^a-zA-Z0-9_-]/g, '')
+          .slice(0, 64),
+        web3formsKey: String(body.web3formsKey || '').trim().slice(0, 120),
+        emailTo: String(body.emailTo || '').trim().slice(0, 120),
+        resendApiKey: String(body.resendApiKey || '').trim().slice(0, 120),
+        telegramBotToken: String(body.telegramBotToken || '').trim().slice(0, 120),
+        telegramChatId: String(body.telegramChatId || '').trim().slice(0, 64),
+      };
+      await setKv(db, 'notifications', next);
+      return jsonResponse({ ok: true, notifications: next });
+    }
+
+    if (pathname === '/api/admin/notifications/test' && method === 'POST') {
+      const notifConfig = (await getKv(db, 'notifications')) || {};
+      const results = await dispatchComplaintAlerts(notifConfig, {
+        id: 'تجريبي',
+        name: 'اختبار التنبيهات',
+        phone: '01060080105',
+        branch: 'الفرع الرئيسي — كفر صقر',
+        message: 'هذه رسالة تجريبية للتأكد أن تنبيهات الشكاوى الجديدة تصل إليك بنجاح.',
+        imagesCount: 0,
+      });
+      if (results.length === 0) {
+        return jsonResponse(
+          {
+            error:
+              'لم تقم بتفعيل أي وسيلة تنبيه بعد. احفظ قناة ntfy أو مفتاح الإيميل أو تيليجرام أولًا.',
+          },
+          400
+        );
+      }
+      const anyOk = results.some((r) => r.ok);
+      return jsonResponse({ ok: anyOk, results }, anyOk ? 200 : 502);
     }
 
     // Settings, Social Links, Hours & Branches
@@ -638,6 +860,15 @@ export async function onRequest(context) {
         return jsonResponse({ error: 'ممنوع استخدام كلمة "عطارة" حسب سياسة المحل.' }, 400);
       }
       const data = await loadDataWithStaticFallback(context, 'offers', 'offers.json');
+      let finalImage = body.image ? String(body.image).trim() : null;
+      if (body.imageData) {
+        try {
+          const uploadedUrl = await saveOfferImageFromDataUrl(db, body.imageData);
+          if (uploadedUrl) finalImage = uploadedUrl;
+        } catch (err) {
+          return jsonResponse({ error: err.message || 'تعذر حفظ صورة العرض.' }, 400);
+        }
+      }
       const offer = {
         id: makeSlugId('offer'),
         title,
@@ -649,7 +880,7 @@ export async function onRequest(context) {
         endedReason: soldOut ? 'sold_out' : null,
         status: soldOut ? 'ended' : computeOfferStatus({ startsAt, endsAt }),
         price: body.price ? String(body.price).trim() : null,
-        image: body.image ? String(body.image).trim() : null,
+        image: finalImage,
       };
       data.offers = [offer, ...(data.offers || [])];
       await setKv(db, 'offers', data);
@@ -677,6 +908,15 @@ export async function onRequest(context) {
         if (title.includes('عطارة') || description.includes('عطارة')) {
           return jsonResponse({ error: 'ممنوع استخدام كلمة "عطارة" حسب سياسة المحل.' }, 400);
         }
+        let finalImage = body.image ? String(body.image).trim() : null;
+        if (body.imageData) {
+          try {
+            const uploadedUrl = await saveOfferImageFromDataUrl(db, body.imageData);
+            if (uploadedUrl) finalImage = uploadedUrl;
+          } catch (err) {
+            return jsonResponse({ error: err.message || 'تعذر حفظ صورة العرض.' }, 400);
+          }
+        }
         data.offers[idx] = {
           id: targetId,
           title,
@@ -688,12 +928,19 @@ export async function onRequest(context) {
           endedReason: soldOut ? 'sold_out' : null,
           status: soldOut ? 'ended' : computeOfferStatus({ startsAt, endsAt }),
           price: body.price ? String(body.price).trim() : null,
-          image: body.image ? String(body.image).trim() : null,
+          image: finalImage,
         };
         await setKv(db, 'offers', data);
         return jsonResponse({ ok: true, offer: data.offers[idx] });
       }
       if (method === 'DELETE') {
+        const oldImg = data.offers[idx]?.image || '';
+        if (oldImg.startsWith('/api/offer-images/')) {
+          const oldImgId = oldImg.split('/').pop();
+          if (oldImgId) {
+            await db.prepare(`DELETE FROM offer_images WHERE id = ?`).bind(oldImgId).run().catch(() => {});
+          }
+        }
         data.offers.splice(idx, 1);
         await setKv(db, 'offers', data);
         return jsonResponse({ ok: true });

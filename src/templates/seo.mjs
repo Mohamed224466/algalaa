@@ -126,9 +126,14 @@ export function renderHead({ title, description, routePath, extraSchemas = [], n
   <meta name="twitter:description" content="${escapeHtml(description)}">
   <meta name="twitter:image" content="${escapeHtml(ogImageUrl)}">
 
-  <!-- Icons -->
-  <link rel="icon" type="image/png" href="${SITE.images.favicon}">
-  <link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png">
+  <!-- Icons (Google Search requires multiples of 48px + root /favicon.ico) -->
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="48x48" href="/assets/img/favicon-48.png">
+  <link rel="icon" type="image/png" sizes="96x96" href="/assets/img/favicon-96.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="/assets/img/favicon-192.png">
+  <link rel="shortcut icon" href="/favicon.ico">
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/img/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
 
   <!-- Crisp Arabic Fonts: El Messiri (Heritage Display) + Changa (Clean Mobile UI) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">

@@ -18,8 +18,122 @@
     categories: [],
     faq: [],
     settings: {},
+    notifications: {},
     developer: null,
   };
+
+  const baseDocumentTitle = document.title;
+  let lastSeenMaxComplaintId = null;
+  let pollTimer = null;
+
+  function playAlertSound() {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      [880, 1174.66].forEach(function (freq, idx) {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = freq;
+        const t = ctx.currentTime + idx * 0.16;
+        gain.gain.setValueAtTime(0.001, t);
+        gain.gain.exponentialRampToValueAtTime(0.22, t + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.26);
+      });
+    } catch (_) {}
+  }
+
+  function updateBrowserAlertButton() {
+    const btn = document.getElementById('enable-browser-alerts-btn');
+    if (!btn) return;
+    if (!('Notification' in window)) {
+      btn.textContent = '🔔 التنبيه الصوتي مفعّل';
+      return;
+    }
+    if (Notification.permission === 'granted') {
+      btn.textContent = '🔔 إشعارات المتصفح مفعّلة ✓';
+      btn.className = 'btn btn-whatsapp btn-sm';
+    } else if (Notification.permission === 'denied') {
+      btn.textContent = '🔕 إشعارات المتصفح محظورة (الصوت شغال)';
+      btn.className = 'btn btn-outline btn-sm';
+    } else {
+      btn.textContent = '🔔 تفعيل إشعارات المتصفح والصوت';
+      btn.className = 'btn btn-gold btn-sm';
+    }
+  }
+
+  function triggerNewComplaintAlert(newItems) {
+    if (!Array.isArray(newItems) || newItems.length === 0) return;
+    playAlertSound();
+    const latest = newItems[0];
+    const banner = document.getElementById('new-complaint-banner');
+    const bannerText = document.getElementById('new-complaint-banner-text');
+    if (banner && bannerText) {
+      bannerText.textContent =
+        newItems.length === 1
+          ? '🔔 وصلت شكوى جديدة #' + latest.id + ' من ' + latest.name + ' (' + latest.phone + ')'
+          : '🔔 وصلت ' + newItems.length + ' شكاوى جديدة في لوحة التحكم!';
+      banner.hidden = false;
+    }
+    if ('Notification' in window && Notification.permission === 'granted') {
+      try {
+        const n = new Notification('شكوى جديدة #' + latest.id + ' — مؤسسة الجلاء', {
+          body: latest.name + ' (' + latest.phone + '): ' + String(latest.message || '').slice(0, 120),
+          icon: '/assets/img/favicon-96.png',
+          dir: 'rtl',
+        });
+        n.onclick = function () {
+          window.focus();
+          n.close();
+        };
+      } catch (_) {}
+    }
+  }
+
+  function stopPolling() {
+    if (pollTimer) {
+      clearInterval(pollTimer);
+      pollTimer = null;
+    }
+  }
+
+  function startPolling() {
+    stopPolling();
+    pollTimer = setInterval(async function () {
+      if (dashView.hidden) return;
+      try {
+        const data = await api('/api/admin/overview');
+        const nextComplaints = data.complaints || [];
+        const maxId = nextComplaints.reduce(function (m, c) {
+          const n = Number(c.id) || 0;
+          return n > m ? n : m;
+        }, 0);
+        if (lastSeenMaxComplaintId !== null && maxId > lastSeenMaxComplaintId) {
+          const added = nextComplaints.filter(function (c) {
+            return (Number(c.id) || 0) > lastSeenMaxComplaintId;
+          });
+          lastSeenMaxComplaintId = maxId;
+          state.complaints = nextComplaints;
+          updateStats();
+          const activeEl = document.activeElement;
+          const typingInComplaints =
+            activeEl &&
+            (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA' || activeEl.tagName === 'SELECT') &&
+            activeEl.closest &&
+            activeEl.closest('#panel-complaints');
+          if (!typingInComplaints) {
+            renderComplaints();
+          }
+          triggerNewComplaintAlert(added);
+        }
+      } catch (_) {}
+    }, 25000);
+  }
 
   let toastTimer = null;
   function showToast(msg, isError) {
@@ -54,6 +168,8 @@
   }
 
   function showLogin() {
+    stopPolling();
+    document.title = baseDocumentTitle;
     loginView.hidden = false;
     dashView.hidden = true;
     logoutBtn.hidden = true;
@@ -68,6 +184,8 @@
       roleBadgeEl.textContent = isDevPortal ? 'صلاحية: المطور (Hook Media)' : 'صلاحية: إدارة المحل';
       roleBadgeEl.hidden = false;
     }
+    updateBrowserAlertButton();
+    startPolling();
   }
 
   function formatDateTime(iso) {
@@ -144,6 +262,8 @@
     document.getElementById('stat-categories').textContent = String(state.categories.length);
     document.getElementById('stat-faq').textContent = String(state.faq.length);
     document.getElementById('tab-badge-complaints').textContent = String(newCount);
+    document.title =
+      newCount > 0 ? '(' + newCount + ') شكوى جديدة | ' + baseDocumentTitle : baseDocumentTitle;
   }
 
   // ---- Complaints ----
@@ -363,6 +483,93 @@
   // ---- Offers ----
   const offerForm = document.getElementById('admin-offer-form');
   const offerCancelBtn = document.getElementById('offer-cancel-btn');
+  const offerImageFileInput = document.getElementById('offer-image-file');
+  const offerImagePreviewWrap = document.getElementById('offer-image-preview-wrap');
+  const offerImagePreview = document.getElementById('offer-image-preview');
+  const offerImageClearBtn = document.getElementById('offer-image-clear');
+  let pendingOfferImageData = null;
+  let existingUploadedOfferImageUrl = null;
+
+  function compressOfferPhoto(file) {
+    return new Promise(function (resolve, reject) {
+      const reader = new FileReader();
+      reader.onerror = function () {
+        reject(new Error('تعذر قراءة الصورة'));
+      };
+      reader.onload = function () {
+        const img = new Image();
+        img.onerror = function () {
+          reject(new Error('ملف الصورة غير صالح'));
+        };
+        img.onload = function () {
+          const maxDim = 1000;
+          let w = img.naturalWidth || img.width;
+          let h = img.naturalHeight || img.height;
+          if (w > maxDim || h > maxDim) {
+            if (w >= h) {
+              h = Math.round((h * maxDim) / w);
+              w = maxDim;
+            } else {
+              w = Math.round((w * maxDim) / h);
+              h = maxDim;
+            }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+          try {
+            resolve(canvas.toDataURL('image/jpeg', 0.82));
+          } catch (err) {
+            reject(err);
+          }
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function setOfferPreview(src) {
+    if (!offerImagePreviewWrap || !offerImagePreview) return;
+    if (src) {
+      offerImagePreview.src = src;
+      offerImagePreviewWrap.hidden = false;
+    } else {
+      offerImagePreview.src = '';
+      offerImagePreviewWrap.hidden = true;
+    }
+  }
+
+  if (offerImageFileInput) {
+    offerImageFileInput.addEventListener('change', async function () {
+      const file = offerImageFileInput.files && offerImageFileInput.files[0];
+      if (!file) return;
+      if (!file.type || !file.type.startsWith('image/')) {
+        showToast('من فضلك اختر ملف صورة صحيح.', true);
+        offerImageFileInput.value = '';
+        return;
+      }
+      try {
+        const compressed = await compressOfferPhoto(file);
+        pendingOfferImageData = compressed;
+        existingUploadedOfferImageUrl = null;
+        setOfferPreview(compressed);
+        showToast('تم تجهيز صورة العرض للرفع.');
+      } catch (err) {
+        showToast(err.message || 'تعذر تجهيز الصورة.', true);
+      }
+    });
+  }
+
+  if (offerImageClearBtn) {
+    offerImageClearBtn.addEventListener('click', function () {
+      pendingOfferImageData = null;
+      existingUploadedOfferImageUrl = null;
+      if (offerImageFileInput) offerImageFileInput.value = '';
+      setOfferPreview('');
+    });
+  }
 
   function resetOfferForm() {
     offerForm.reset();
@@ -370,6 +577,10 @@
     document.getElementById('offer-untilStockLasts').checked = true;
     document.getElementById('offer-soldOut').checked = false;
     document.getElementById('offer-form-title').textContent = 'إضافة عرض جديد';
+    pendingOfferImageData = null;
+    existingUploadedOfferImageUrl = null;
+    if (offerImageFileInput) offerImageFileInput.value = '';
+    setOfferPreview('');
     offerCancelBtn.hidden = true;
   }
 
@@ -379,6 +590,7 @@
     e.preventDefault();
     const id = document.getElementById('offer-id').value.trim();
     const soldOut = document.getElementById('offer-soldOut').checked;
+    const selectedPreset = document.getElementById('offer-image').value || null;
     const payload = {
       title: document.getElementById('offer-title').value.trim(),
       description: document.getElementById('offer-description').value.trim(),
@@ -389,7 +601,8 @@
       status: soldOut ? 'ended' : 'active',
       endedReason: soldOut ? 'sold_out' : null,
       price: document.getElementById('offer-price').value.trim() || null,
-      image: document.getElementById('offer-image').value || null,
+      image: existingUploadedOfferImageUrl || selectedPreset,
+      imageData: pendingOfferImageData || null,
     };
     try {
       if (id) {
@@ -455,6 +668,15 @@
       meta.textContent = dateStr;
       card.appendChild(meta);
 
+      if (offer.image) {
+        const thumb = document.createElement('img');
+        thumb.src = offer.image;
+        thumb.alt = offer.title;
+        thumb.className = 'admin-offer-thumb';
+        thumb.loading = 'lazy';
+        card.appendChild(thumb);
+      }
+
       const body = document.createElement('p');
       body.className = 'admin-item-body';
       body.textContent = offer.description + (offer.price ? '\nالسعر: ' + offer.price : '');
@@ -509,7 +731,19 @@
         document.getElementById('offer-untilStockLasts').checked = Boolean(offer.untilStockLasts);
         document.getElementById('offer-soldOut').checked = isEnded;
         document.getElementById('offer-price').value = offer.price || '';
-        document.getElementById('offer-image').value = offer.image || '';
+        const imgSel = document.getElementById('offer-image');
+        const isCustomUploaded = offer.image && offer.image.indexOf('/api/offer-images/') === 0;
+        pendingOfferImageData = null;
+        if (offerImageFileInput) offerImageFileInput.value = '';
+        if (isCustomUploaded) {
+          existingUploadedOfferImageUrl = offer.image;
+          imgSel.value = '';
+          setOfferPreview(offer.image);
+        } else {
+          existingUploadedOfferImageUrl = null;
+          imgSel.value = offer.image || '';
+          setOfferPreview('');
+        }
         document.getElementById('offer-form-title').textContent = 'تعديل العرض';
         offerCancelBtn.hidden = false;
         offerForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -1015,6 +1249,90 @@
     }
   });
 
+  // ---- Notifications Settings (ntfy, Web3Forms Email, Telegram) ----
+  const notifForm = document.getElementById('admin-notifications-form');
+  const testNotifBtn = document.getElementById('test-notifications-btn');
+
+  function renderNotifications() {
+    const n = state.notifications || {};
+    const ntfyEl = document.getElementById('notif-ntfyTopic');
+    const w3El = document.getElementById('notif-web3formsKey');
+    const tgTokenEl = document.getElementById('notif-tgToken');
+    const tgChatEl = document.getElementById('notif-tgChatId');
+    if (ntfyEl) ntfyEl.value = n.ntfyTopic || '';
+    if (w3El) w3El.value = n.web3formsKey || '';
+    if (tgTokenEl) tgTokenEl.value = n.telegramBotToken || '';
+    if (tgChatEl) tgChatEl.value = n.telegramChatId || '';
+  }
+
+  if (notifForm) {
+    notifForm.addEventListener('submit', async function (e) {
+      e.preventDefault();
+      try {
+        await api('/api/admin/notifications', {
+          method: 'PUT',
+          body: JSON.stringify({
+            ntfyTopic: document.getElementById('notif-ntfyTopic').value.trim(),
+            web3formsKey: document.getElementById('notif-web3formsKey').value.trim(),
+            telegramBotToken: document.getElementById('notif-tgToken').value.trim(),
+            telegramChatId: document.getElementById('notif-tgChatId').value.trim(),
+          }),
+        });
+        showToast('تم حفظ إعدادات تنبيهات الشكاوى بنجاح.');
+        await loadAll();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+  }
+
+  if (testNotifBtn) {
+    testNotifBtn.addEventListener('click', async function () {
+      try {
+        testNotifBtn.disabled = true;
+        const res = await api('/api/admin/notifications/test', { method: 'POST' });
+        const okList = (res.results || [])
+          .filter(function (r) {
+            return r.ok;
+          })
+          .map(function (r) {
+            return r.channel;
+          });
+        showToast('تم إرسال التنبيه التجريبي بنجاح (' + okList.join(', ') + ').');
+      } catch (err) {
+        showToast(err.message || 'تعذر إرسال التنبيه التجريبي.', true);
+      } finally {
+        testNotifBtn.disabled = false;
+      }
+    });
+  }
+
+  // ---- Browser Alerts Enable & Banner Actions ----
+  const enableAlertsBtn = document.getElementById('enable-browser-alerts-btn');
+  if (enableAlertsBtn) {
+    enableAlertsBtn.addEventListener('click', async function () {
+      playAlertSound();
+      if ('Notification' in window && Notification.permission !== 'granted') {
+        try {
+          await Notification.requestPermission();
+        } catch (_) {}
+      }
+      updateBrowserAlertButton();
+      showToast('تم تفعيل التنبيه الصوتي وإشعارات المتصفح للشكاوى الجديدة.');
+    });
+  }
+
+  const newBannerBtn = document.getElementById('new-complaint-banner-btn');
+  if (newBannerBtn) {
+    newBannerBtn.addEventListener('click', function () {
+      const banner = document.getElementById('new-complaint-banner');
+      if (banner) banner.hidden = true;
+      const compTab = document.querySelector('.admin-tab[data-tab="complaints"]');
+      if (compTab) compTab.click();
+      loadAll();
+    });
+  }
+
   // ---- Admin Own Password Change ----
   const adminChangePassForm = document.getElementById('admin-change-pass-form');
   if (adminChangePassForm) {
@@ -1132,6 +1450,14 @@
     state.categories = data.categories || [];
     state.faq = data.faq || [];
     state.settings = data.settings || {};
+    state.notifications = data.notifications || {};
+    const maxId = state.complaints.reduce(function (m, c) {
+      const n = Number(c.id) || 0;
+      return n > m ? n : m;
+    }, 0);
+    if (lastSeenMaxComplaintId === null || maxId > lastSeenMaxComplaintId) {
+      lastSeenMaxComplaintId = maxId;
+    }
     if (isDevPortal) {
       const devData = await api('/api/developer/settings').catch(function () {
         return {};
@@ -1144,6 +1470,7 @@
     renderCategories();
     renderFaq();
     renderSettings();
+    renderNotifications();
     renderDeveloper();
   }
 
