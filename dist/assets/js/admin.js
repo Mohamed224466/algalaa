@@ -1193,12 +1193,15 @@
   settingsForm.addEventListener('submit', async function (e) {
     e.preventDefault();
     const phoneDisplay = document.getElementById('set-phoneDisplay').value.trim();
-    const whatsappNumber = document.getElementById('set-whatsappNumber').value.trim().replace(/\D/g, '');
+    const whatsappNumber = normalizeEgyptWhatsApp(
+      document.getElementById('set-whatsappNumber').value.trim()
+    );
+    const phoneIntlDigits = normalizeEgyptWhatsApp(phoneDisplay);
     const socialLinks = collectSocialRows();
     const fbLink = socialLinks.find(function (l) { return l.platform === 'facebook'; });
     const payload = {
       phoneDisplay: phoneDisplay,
-      phoneIntl: whatsappNumber ? '+' + whatsappNumber : '+2' + phoneDisplay,
+      phoneIntl: phoneIntlDigits ? '+' + phoneIntlDigits : '+2' + phoneDisplay.replace(/\D/g, ''),
       whatsappNumber: whatsappNumber,
       addressFull: document.getElementById('set-addressFull').value.trim(),
       streetAddress: document.getElementById('set-streetAddress').value.trim(),

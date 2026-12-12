@@ -793,11 +793,22 @@ export async function onRequest(context) {
         : current.socialLinks || [];
 
       const primaryFb = nextSocialLinks.find((l) => l.platform === 'facebook');
+      const nextPhoneDisplay = String(body.phoneDisplay || current.phoneDisplay || '').trim();
+      const normEg = (v) => {
+        const d = String(v || '').replace(/\D/g, '');
+        if (!d) return '';
+        if (d.startsWith('00')) return d.slice(2);
+        if (d.startsWith('20')) return d;
+        if (d.startsWith('0')) return '2' + d;
+        return d;
+      };
+      const nextPhoneIntlDigits = normEg(nextPhoneDisplay);
+      const nextWa = normEg(body.whatsappNumber || current.whatsappNumber || '');
       const next = {
         ...current,
-        phoneDisplay: String(body.phoneDisplay || current.phoneDisplay || '').trim(),
-        phoneIntl: String(body.phoneIntl || current.phoneIntl || '').trim(),
-        whatsappNumber: String(body.whatsappNumber || current.whatsappNumber || '').trim(),
+        phoneDisplay: nextPhoneDisplay,
+        phoneIntl: nextPhoneIntlDigits ? '+' + nextPhoneIntlDigits : String(body.phoneIntl || current.phoneIntl || '').trim(),
+        whatsappNumber: nextWa || String(body.whatsappNumber || current.whatsappNumber || '').trim(),
         addressFull: String(body.addressFull || current.addressFull || '').trim(),
         streetAddress: String(body.streetAddress || current.streetAddress || '').trim(),
         facebookHref: (primaryFb && primaryFb.url) || String(body.facebookHref || current.facebookHref || '').trim(),

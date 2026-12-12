@@ -132,7 +132,16 @@
       .catch(function () {});
   }
 
-  // 3. Sync Site Settings (hours, phone, whatsapp, address, social links)
+  // 3. Sync Site Settings (hours, phone, whatsapp, address, maps, social links)
+  function normalizeEgyptIntl(num) {
+    const d = String(num || '').replace(/\D/g, '');
+    if (!d) return '';
+    if (d.startsWith('00')) return d.slice(2);
+    if (d.startsWith('20')) return d;
+    if (d.startsWith('0')) return '2' + d;
+    return d;
+  }
+
   fetch('/data/settings.json', { cache: 'no-store', headers: { Accept: 'application/json' } })
     .then(function (res) {
       return res.ok ? res.json() : null;
@@ -140,16 +149,21 @@
     .then(function (s) {
       if (!s || typeof s !== 'object') return;
 
-      if (s.phoneDisplay && s.phoneIntl) {
+      if (s.phoneDisplay) {
+        const callIntl = normalizeEgyptIntl(s.phoneDisplay);
+        const telHref = callIntl ? 'tel:+' + callIntl : 'tel:' + s.phoneDisplay;
         document.querySelectorAll('a[href^="tel:"]').forEach(function (a) {
-          a.href = 'tel:' + s.phoneIntl;
+          a.href = telHref;
           const bdi = a.querySelector('bdi');
           if (bdi) bdi.textContent = s.phoneDisplay;
+        });
+        document.querySelectorAll('.contact-highlight bdi').forEach(function (bdi) {
+          bdi.textContent = s.phoneDisplay;
         });
       }
 
       if (s.whatsappNumber) {
-        const waClean = String(s.whatsappNumber).replace(/[^\d]/g, '');
+        const waClean = normalizeEgyptIntl(s.whatsappNumber);
         if (waClean) {
           document.querySelectorAll('a[href^="https://wa.me/"]').forEach(function (a) {
             a.href = 'https://wa.me/' + waClean;
@@ -160,11 +174,19 @@
       if (s.addressFull) {
         const footerAddr = document.querySelector('.footer-contact-list li:first-child span');
         if (footerAddr) footerAddr.textContent = s.addressFull;
+        const mapCaption = document.querySelector('.map-caption');
+        if (mapCaption) mapCaption.textContent = s.addressFull;
+      }
+
+      if (s.mapsUrl) {
+        document.querySelectorAll('a[href*="google.com/maps"]').forEach(function (a) {
+          a.href = s.mapsUrl;
+        });
       }
 
       if (Array.isArray(s.openingHoursDisplay) && s.openingHoursDisplay.length > 0) {
-        const hoursUl = document.querySelector('.footer-hours');
-        if (hoursUl) {
+        document.querySelectorAll('.footer-hours, .hours-list').forEach(function (hoursUl) {
+          if (hoursUl.closest('.info-card') && hoursUl.querySelector('a[href^="tel:"]')) return;
           hoursUl.innerHTML = '';
           s.openingHoursDisplay.forEach(function (row) {
             const li = document.createElement('li');
@@ -176,7 +198,7 @@
             li.appendChild(st);
             hoursUl.appendChild(li);
           });
-        }
+        });
       }
     })
     .catch(function () {});
