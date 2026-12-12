@@ -194,7 +194,7 @@ export function renderHomePage({ categories, offers }) {
         <div class="visit-banner-copy">
           <span class="section-kicker section-kicker-gold">في انتظار تشريفكم</span>
           <h2 id="home-visit-heading">شرّفنا في فرع مؤسسة الجلاء بكفر صقر</h2>
-          <p>${escapeHtml(SITE.address.full)} — جاهزين لطلبات البيت بالقطاعي وتوريدات التجار بالجملة.</p>
+          <p>${escapeHtml(SITE.address.full)} — المعروفة منذ 1960 باسم مقلة الجلاء وبقالة الجلاء، جاهزين لطلبات البيت بالقطاعي وتوريدات التجار بالجملة.</p>
         </div>
         <div class="visit-banner-actions">
           <a class="btn btn-gold btn-lg" href="/contact">${icon('location')}<span>العنوان والخريطة</span></a>
@@ -206,7 +206,7 @@ export function renderHomePage({ categories, offers }) {
   `;
 
   return renderLayout({
-    title: `${SITE.name} | مكسرات وبقالة وجملة في كفر صقر، الشرقية (${SITE.foundedLabel})`,
+    title: `${SITE.name} (مقلة وبقالة الجلاء) | مكسرات وبقالة وجملة في كفر صقر (${SITE.foundedLabel})`,
     description: SITE.copy.homeShortDescription,
     routePath: '/',
     activeKey: 'home',

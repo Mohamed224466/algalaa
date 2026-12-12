@@ -126,8 +126,8 @@ export function renderContactPage() {
   `;
 
   return renderLayout({
-    title: `اتصل بنا | ${SITE.name} - كفر صقر، شارع الجلاء بجوار عمر أفندي، الشرقية`,
-    description: `عنوان مؤسسة الجلاء في الشرقية - كفر صقر - شارع الجلاء بجوار عمر أفندي، رقم التليفون وواتساب ${SITE.contact.phoneDisplay}، خريطة الموقع ومواعيد العمل.`,
+    title: `اتصل بنا | ${SITE.name} (مقلة وبقالة الجلاء) - كفر صقر، الشرقية`,
+    description: `عنوان مؤسسة الجلاء (مقلة الجلاء وبقالة الجلاء) في الشرقية - كفر صقر - شارع الجلاء بجوار عمر أفندي، رقم التليفون وواتساب ${SITE.contact.phoneDisplay}، خريطة الموقع ومواعيد العمل.`,
     routePath: '/contact',
     activeKey: 'contact',
     content,

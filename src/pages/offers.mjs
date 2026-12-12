@@ -87,7 +87,7 @@ export function renderOffersPage({ offers }) {
   `;
 
   return renderLayout({
-    title: `عروض ${SITE.name} في كفر صقر | العروض الشغالة والقادمة`,
+    title: `عروض ${SITE.name} (مقلة وبقالة الجلاء) في كفر صقر | العروض الحالية`,
     description: SITE.copy.offersDescription,
     routePath: '/offers',
     activeKey: 'offers',
