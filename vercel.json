@@ -1,5 +1,5 @@
 {
-  "buildCommand": "npm run build",
+  "buildCommand": "npm run build && node -e \"require('fs').rmSync('dist/data',{recursive:true,force:true})\"",
   "outputDirectory": "dist",
   "cleanUrls": true,
   "trailingSlash": false,

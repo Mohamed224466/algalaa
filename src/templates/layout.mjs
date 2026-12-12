@@ -13,11 +13,10 @@ export function renderLayout({
   pageScripts = [],
   noindex = false,
 }) {
-  const scriptsHtml = [
-    '/assets/js/config.js',
-    '/assets/js/main.js',
-    ...pageScripts,
-  ]
+  const allScripts = Array.from(
+    new Set(['/assets/js/config.js', '/assets/js/main.js', '/assets/js/data-sync.js', ...pageScripts])
+  );
+  const scriptsHtml = allScripts
     .map((src) => `  <script src="${src}" defer></script>`)
     .join('\n');
 

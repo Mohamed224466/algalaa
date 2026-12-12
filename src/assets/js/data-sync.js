@@ -1,34 +1,20 @@
 /**
- * مزامنة اختيارية لبيانات الأقسام والأسئلة الشائعة من ملفات JSON أو API لوحة الإدارة
- * تظل الصفحة تعمل بكامل محتواها الثابت في حالة عدم وجود جافاسكريبت أو انقطاع الاتصال.
+ * مزامنة مباشرة لبيانات الأقسام، الأسئلة الشائعة، الإعدادات، وبيانات المطور من Cloudflare D1
+ * تظل الصفحة تعمل بكامل محتواها الثابت للـ SEO في حالة عدم وجود جافاسكريبت أو انقطاع الاتصال.
  */
 (function () {
   const config = window.ALGALAA_CONFIG || {};
-  const waNumber = config.whatsappNumber || '201060080105';
 
-  // Sync FAQ items if updated on backend
+  // 1. Sync FAQ items (including edits to question/answer)
   const faqList = document.querySelector('[data-faq-list]');
   if (faqList) {
     const faqEndpoint = (config.endpoints && config.endpoints.faq) || '/data/faq.json';
-    fetch(faqEndpoint, { headers: { Accept: 'application/json' } })
+    fetch(faqEndpoint, { cache: 'no-store', headers: { Accept: 'application/json' } })
       .then(function (res) {
         return res.ok ? res.json() : null;
       })
       .then(function (payload) {
-        if (!payload || !Array.isArray(payload.items) || payload.items.length === 0) return;
-
-        const existingIds = Array.from(faqList.querySelectorAll('[data-faq-id]'))
-          .map(function (el) {
-            return el.getAttribute('data-faq-id');
-          })
-          .join('|');
-        const nextIds = payload.items
-          .map(function (i) {
-            return i.id || '';
-          })
-          .join('|');
-
-        if (existingIds === nextIds) return;
+        if (!payload || !Array.isArray(payload.items)) return;
 
         const fragment = document.createDocumentFragment();
         payload.items.forEach(function (item, idx) {
@@ -79,33 +65,36 @@
       .catch(function () {});
   }
 
-  // Sync Categories if updated on backend
+  // 2. Sync Categories on both Home and Categories pages
   const catList = document.querySelector('[data-categories-list]');
-  if (catList && document.body.getAttribute('data-page') === 'categories') {
+  if (catList) {
+    const isHome = document.body.getAttribute('data-page') === 'home';
     const catEndpoint =
       (config.endpoints && config.endpoints.categories) || '/data/categories.json';
-    fetch(catEndpoint, { headers: { Accept: 'application/json' } })
+    fetch(catEndpoint, { cache: 'no-store', headers: { Accept: 'application/json' } })
       .then(function (res) {
         return res.ok ? res.json() : null;
       })
       .then(function (payload) {
-        if (!payload || !Array.isArray(payload.items) || payload.items.length === 0) return;
+        if (!payload || !Array.isArray(payload.items)) return;
 
-        const existingIds = Array.from(catList.querySelectorAll('[data-category-id]'))
-          .map(function (el) {
-            return el.getAttribute('data-category-id');
-          })
-          .join('|');
-        const nextIds = payload.items
-          .map(function (i) {
-            return i.id || '';
-          })
-          .join('|');
-
-        if (existingIds === nextIds) return;
+        const existingMap = {};
+        Array.from(catList.querySelectorAll('[data-category-id]')).forEach(function (el) {
+          existingMap[el.getAttribute('data-category-id')] = el;
+        });
 
         const fragment = document.createDocumentFragment();
         payload.items.forEach(function (item) {
+          const prev = existingMap[item.id || ''];
+          if (prev) {
+            const titleEl = prev.querySelector('.category-title');
+            const descEl = prev.querySelector('.category-desc');
+            if (titleEl) titleEl.textContent = item.name || '';
+            if (descEl) descEl.textContent = item.description || '';
+            fragment.appendChild(prev);
+            return;
+          }
+
           const article = document.createElement('article');
           article.className = 'category-card';
           article.id = 'cat-' + (item.id || '');
@@ -125,6 +114,15 @@
 
           article.appendChild(head);
           article.appendChild(desc);
+
+          if (isHome) {
+            const link = document.createElement('a');
+            link.className = 'category-link';
+            link.href = '/categories#cat-' + (item.id || '');
+            link.textContent = 'تفاصيل القسم';
+            article.appendChild(link);
+          }
+
           fragment.appendChild(article);
         });
 
@@ -133,4 +131,70 @@
       })
       .catch(function () {});
   }
+
+  // 3. Sync Site Settings (hours, phone, whatsapp, address, social links)
+  fetch('/data/settings.json', { cache: 'no-store', headers: { Accept: 'application/json' } })
+    .then(function (res) {
+      return res.ok ? res.json() : null;
+    })
+    .then(function (s) {
+      if (!s || typeof s !== 'object') return;
+
+      if (s.phoneDisplay && s.phoneIntl) {
+        document.querySelectorAll('a[href^="tel:"]').forEach(function (a) {
+          a.href = 'tel:' + s.phoneIntl;
+          const bdi = a.querySelector('bdi');
+          if (bdi) bdi.textContent = s.phoneDisplay;
+        });
+      }
+
+      if (s.whatsappNumber) {
+        const waClean = String(s.whatsappNumber).replace(/[^\d]/g, '');
+        if (waClean) {
+          document.querySelectorAll('a[href^="https://wa.me/"]').forEach(function (a) {
+            a.href = 'https://wa.me/' + waClean;
+          });
+        }
+      }
+
+      if (s.addressFull) {
+        const footerAddr = document.querySelector('.footer-contact-list li:first-child span');
+        if (footerAddr) footerAddr.textContent = s.addressFull;
+      }
+
+      if (Array.isArray(s.openingHoursDisplay) && s.openingHoursDisplay.length > 0) {
+        const hoursUl = document.querySelector('.footer-hours');
+        if (hoursUl) {
+          hoursUl.innerHTML = '';
+          s.openingHoursDisplay.forEach(function (row) {
+            const li = document.createElement('li');
+            const sp = document.createElement('span');
+            sp.textContent = row.days || '';
+            const st = document.createElement('strong');
+            st.textContent = row.hours || '';
+            li.appendChild(sp);
+            li.appendChild(st);
+            hoursUl.appendChild(li);
+          });
+        }
+      }
+    })
+    .catch(function () {});
+
+  // 4. Sync Developer Credit (Hook Media name & Facebook link from /dev-hookmedia)
+  fetch('/data/developer.json', { cache: 'no-store', headers: { Accept: 'application/json' } })
+    .then(function (res) {
+      return res.ok ? res.json() : null;
+    })
+    .then(function (dev) {
+      if (!dev || typeof dev !== 'object') return;
+      const el = document.querySelector('a.dev-brand');
+      if (!el) return;
+      if (dev.facebookHref) el.href = dev.facebookHref;
+      const strong = el.querySelector('strong');
+      if (strong && dev.name) strong.textContent = dev.name;
+      const ar = el.querySelector('.dev-brand-ar');
+      if (ar && dev.arabicName) ar.textContent = '(' + dev.arabicName + ')';
+    })
+    .catch(function () {});
 })();

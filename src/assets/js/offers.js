@@ -205,7 +205,7 @@
   refreshStaticCardStatuses();
   updateCountsAndFilter();
 
-  fetch(endpoint, { headers: { Accept: 'application/json' } })
+  fetch(endpoint, { cache: 'no-store', headers: { Accept: 'application/json' } })
     .then(function (res) {
       if (!res.ok) return null;
       return res.json();
@@ -220,40 +220,20 @@
       });
       if (limit > 0) list = list.slice(0, limit);
 
-      const existingSig = Array.from(grid.querySelectorAll('.offer-card'))
-        .map(function (c) {
-          return [
-            c.getAttribute('data-offer-id'),
-            c.getAttribute('data-starts-at'),
-            c.getAttribute('data-ends-at'),
-            c.getAttribute('data-manual-ended'),
-            c.getAttribute('data-sold-out'),
-          ].join('|');
-        })
-        .join(';;');
-
-      const nextSig = list
-        .map(function (o) {
-          const isSold = o.soldOut === true || o.endedReason === 'sold_out';
-          return [
-            o.id || '',
-            o.startsAt || '',
-            o.endsAt || '',
-            o.status === 'ended' || isSold ? 'true' : 'false',
-            isSold ? 'true' : 'false',
-          ].join('|');
-        })
-        .join(';;');
-
-      if (existingSig !== nextSig) {
-        const fragment = document.createDocumentFragment();
-        list.forEach(function (offer) {
-          fragment.appendChild(createOfferElement(offer, today));
-        });
-        grid.innerHTML = '';
+      const fragment = document.createDocumentFragment();
+      list.forEach(function (offer) {
+        fragment.appendChild(createOfferElement(offer, today));
+      });
+      grid.innerHTML = '';
+      if (list.length > 0) {
         grid.appendChild(fragment);
-        updateCountsAndFilter();
+      } else if (!emptyState) {
+        const emptyMsg = document.createElement('p');
+        emptyMsg.className = 'section-subtitle';
+        emptyMsg.textContent = 'لا توجد عروض متاحة حاليًا — تابعنا قريبًا لأحدث العروض.';
+        grid.appendChild(emptyMsg);
       }
+      updateCountsAndFilter();
     })
     .catch(function () {});
 })();
