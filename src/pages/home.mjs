@@ -171,7 +171,7 @@ export function renderHomePage({ categories, products = [], offers }) {
       </div>
     </section>
 
-    <section class="section" aria-labelledby="home-products-heading" data-home-section="products">
+    <section class="section" aria-labelledby="home-products-heading" data-home-section="products"${products.filter((p) => p.status === 'available').length === 0 ? ' hidden' : ''}>
       <div class="container">
         <div class="section-head">
           <span class="section-kicker">دليل الأسعار اليومي</span>

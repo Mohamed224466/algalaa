@@ -195,7 +195,20 @@
     if (pageKey === 'home') {
       document.querySelectorAll('[data-home-section]').forEach(function (sec) {
         const key = sec.getAttribute('data-home-section');
-        sec.hidden = closedPages.indexOf(key) !== -1;
+        const locked = closedPages.indexOf(key) !== -1;
+        if (locked) {
+          sec.setAttribute('data-maint-hidden', 'true');
+          sec.hidden = true;
+        } else {
+          sec.removeAttribute('data-maint-hidden');
+          // Keep products section hidden only if it still has 0 items
+          if (key === 'products') {
+            const pGrid = sec.querySelector('[data-products-grid]');
+            sec.hidden = !pGrid || pGrid.children.length === 0;
+          } else {
+            sec.hidden = false;
+          }
+        }
       });
     }
 

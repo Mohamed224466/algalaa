@@ -21,11 +21,11 @@ export function renderAdminPage({ mode = 'admin' } = {}) {
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Changa:wght@400;600;700&family=El+Messiri:wght@600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/css/tokens.css">
-  <link rel="stylesheet" href="/assets/css/base.css">
-  <link rel="stylesheet" href="/assets/css/components.css">
-  <link rel="stylesheet" href="/assets/css/pages.css">
-  <link rel="stylesheet" href="/assets/css/admin.css">
+  <link rel="stylesheet" href="/assets/css/tokens.css?v=${SITE.assetVersion}">
+  <link rel="stylesheet" href="/assets/css/base.css?v=${SITE.assetVersion}">
+  <link rel="stylesheet" href="/assets/css/components.css?v=${SITE.assetVersion}">
+  <link rel="stylesheet" href="/assets/css/pages.css?v=${SITE.assetVersion}">
+  <link rel="stylesheet" href="/assets/css/admin.css?v=${SITE.assetVersion}">
 </head>
 <body class="admin-body" data-portal-mode="${isDev ? 'developer' : 'admin'}">
   <header class="admin-topbar">
@@ -726,8 +726,8 @@ export function renderAdminPage({ mode = 'admin' } = {}) {
     </div>
   </footer>
 
-  <script src="/assets/js/arabic-search.js" defer></script>
-  <script src="/assets/js/admin.js" defer></script>
+  <script src="/assets/js/arabic-search.js?v=${SITE.assetVersion}" defer></script>
+  <script src="/assets/js/admin.js?v=${SITE.assetVersion}" defer></script>
 </body>
 </html>
 `;

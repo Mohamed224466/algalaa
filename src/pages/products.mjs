@@ -145,9 +145,21 @@ export function renderProductsPage({ products = [], categories = [], offers = []
           ${initialCardsHtml}
         </div>
 
-        <div class="empty-state" id="products-empty-state" hidden>
-          <p>لم نجد منتجات مطابقة لبحثك حاليًا. جرّب كلمة أقرب أو تصفح كل الأقسام.</p>
-          <button type="button" class="btn btn-outline" id="products-reset-filters">عرض كل المنتجات</button>
+        <div class="empty-state" id="products-empty-state"${visibleProducts.length === 0 ? '' : ' hidden'}>
+          <p>جاري تجهيز وتحديث قائمة المنتجات والأسعار حاليًا — تواصل معنا أو شرّفنا في فرع كفر صقر لمعرفة أحدث الأسعار اليوم.</p>
+          <button type="button" class="btn btn-outline" id="products-reset-filters">تحديث القائمة</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-papyrus" aria-labelledby="products-seo-guide">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-kicker">دليل الأصناف المتوفرة يوميًا في كفر صقر</span>
+          <h2 id="products-seo-guide">مكسرات، بقوليات، توابل معلبة، وبقالة جملة وقطاعي في الشرقية</h2>
+          <p class="section-subtitle">
+            سواء بتدور على أسعار المكسرات المحمصة يوميًا في كفر صقر (كاجو، فستق، لوز، بندق، عين جمل)، أو أسعار البقوليات والحبوب المنقاة (عدس، فاصوليا، لوبيا، فول، أرز، دقيق)، أو التوابل المعلبة الأصلية، أو التمور وياميش رمضان ومستلزمات البقالة اليومية — هتلاقي كل ده طازج ومضمون داخل فرعنا بشارع الجلاء بجوار عمر أفندي.
+          </p>
         </div>
       </div>
     </section>
@@ -209,9 +221,9 @@ export function renderProductsPage({ products = [], categories = [], offers = []
   `;
 
   return renderLayout({
-    title: `المنتجات والأسعار | ${SITE.name} (مقلة وبقالة الجلاء) - كفر صقر`,
+    title: `أسعار المكسرات والبقوليات والبقالة في كفر صقر | منتجات ${SITE.name}`,
     description:
-      'دليل منتجات وأسعار مؤسسة الجلاء (مقلة وبقالة الجلاء) في كفر صقر: مكسرات، بقوليات وحبوب، توابل معلبة، وبقالة يومية قطاعي وجملة مع حاسبة مشتريات سريعة.',
+      'تعرّف على أحدث أسعار المكسرات (كاجو، فستق، لوز، بندق)، البقوليات والحبوب (عدس، فول، فاصوليا، أرز)، التوابل المعلبة، والتمور والبقالة في كفر صقر، الشرقية — مؤسسة الجلاء (مقلة وبقالة الجلاء).',
     routePath: '/products',
     activeKey: 'products',
     content,

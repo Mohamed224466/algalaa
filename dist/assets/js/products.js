@@ -403,6 +403,17 @@
         : 'products-grid';
     grid.innerHTML = '';
 
+    if (isHomePreview) {
+      const homeSection = grid.closest('[data-home-section="products"]');
+      if (homeSection && list.length === 0) {
+        homeSection.hidden = true;
+        return;
+      }
+      if (homeSection && list.length > 0 && !homeSection.hasAttribute('data-maint-hidden')) {
+        homeSection.hidden = false;
+      }
+    }
+
     if (list.length === 0) {
       if (emptyState) emptyState.hidden = false;
       return;

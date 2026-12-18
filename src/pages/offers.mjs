@@ -87,8 +87,8 @@ export function renderOffersPage({ offers }) {
   `;
 
   return renderLayout({
-    title: `عروض ${SITE.name} (مقلة وبقالة الجلاء) في كفر صقر | العروض الحالية`,
-    description: SITE.copy.offersDescription,
+    title: `عروض وتخفيضات المكسرات والبقالة في كفر صقر | عروض ${SITE.name}`,
+    description: `${SITE.copy.offersDescription} تخفيضات على المكسرات، البقوليات والحبوب، التوابل المعلبة، والمواد الغذائية في كفر صقر والشرقية.`,
     routePath: '/offers',
     activeKey: 'offers',
     content,

@@ -17,7 +17,7 @@ export function renderLayout({
     new Set(['/assets/js/config.js', '/assets/js/main.js', '/assets/js/data-sync.js', ...pageScripts])
   );
   const scriptsHtml = allScripts
-    .map((src) => `  <script src="${src}" defer></script>`)
+    .map((src) => `  <script src="${src}?v=${SITE.assetVersion}" defer></script>`)
     .join('\n');
 
   return `<!DOCTYPE html>

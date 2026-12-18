@@ -45,9 +45,37 @@ export function buildLocalBusinessSchema() {
       addressRegion: SITE.address.addressRegion,
       addressCountry: SITE.address.addressCountry,
     },
-    areaServed: {
-      '@type': 'AdministrativeArea',
-      name: 'كفر صقر، الشرقية',
+    areaServed: [
+      { '@type': 'City', name: 'كفر صقر' },
+      { '@type': 'AdministrativeArea', name: 'الشرقية' },
+    ],
+    keywords:
+      'أسعار المكسرات في كفر صقر, عروض البقالة كفر صقر, محمصة ومقلة مكسرات كفر صقر, أسعار البقوليات والعدس والفول كفر صقر, توابل معلبة كفر صقر, ياميش رمضان وتمور الشرقية, بقالة جملة وقطاعي كفر صقر, مقلة الجلاء, بقالة الجلاء, مؤسسة الجلاء',
+    hasOfferCatalog: {
+      '@type': 'OfferCatalog',
+      name: 'منتجات وعروض مؤسسة الجلاء في كفر صقر',
+      itemListElement: [
+        {
+          '@type': 'OfferCatalog',
+          name: 'مكسرات محمصة يوميًا في كفر صقر (كاجو، فستق، لوز، بندق، عين جمل، فول سوداني)',
+        },
+        {
+          '@type': 'OfferCatalog',
+          name: 'بقوليات وحبوب منقاة جملة وقطاعي (عدس، فاصوليا، لوبيا، فول، حمص، أرز، دقيق)',
+        },
+        {
+          '@type': 'OfferCatalog',
+          name: 'توابل وبهارات ماركات معلبة أصلية',
+        },
+        {
+          '@type': 'OfferCatalog',
+          name: 'تمور فاخرة وياميش ومستلزمات رمضان والمواسم',
+        },
+        {
+          '@type': 'OfferCatalog',
+          name: 'بقالة ومواد غذائية يومية وأسعار الجملة في كفر صقر والشرقية',
+        },
+      ],
     },
     openingHours: SITE.openingHours.schema,
     sameAs: Array.from(
@@ -144,10 +172,10 @@ export function renderHead({ title, description, routePath, extraSchemas = [], n
   ${routePath === '/' ? `<link rel="preload" as="image" href="${SITE.images.logo}" type="image/webp">` : ''}
 
   <!-- Stylesheets -->
-  <link rel="stylesheet" href="/assets/css/tokens.css">
-  <link rel="stylesheet" href="/assets/css/base.css">
-  <link rel="stylesheet" href="/assets/css/components.css">
-  <link rel="stylesheet" href="/assets/css/pages.css">
+  <link rel="stylesheet" href="/assets/css/tokens.css?v=${SITE.assetVersion}">
+  <link rel="stylesheet" href="/assets/css/base.css?v=${SITE.assetVersion}">
+  <link rel="stylesheet" href="/assets/css/components.css?v=${SITE.assetVersion}">
+  <link rel="stylesheet" href="/assets/css/pages.css?v=${SITE.assetVersion}">
 
   <!-- Structured Data (JSON-LD) -->
 ${schemaScripts}

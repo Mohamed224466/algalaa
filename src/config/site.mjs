@@ -16,6 +16,7 @@ function loadJsonSafe(filename) {
 
 export const SITE = {
   domain: 'https://algalaa.com',
+  assetVersion: '20261218b',
   name: 'مؤسسة الجلاء',
   tagline: 'جودة لما لها تاريخ',
   foundedYear: 1960,
