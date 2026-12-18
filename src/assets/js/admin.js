@@ -14,6 +14,7 @@
   const state = {
     role: portalMode,
     complaints: [],
+    products: [],
     offers: [],
     categories: [],
     faq: [],
@@ -25,6 +26,7 @@
   const baseDocumentTitle = document.title;
   let lastSeenMaxComplaintId = null;
   let lastComplaintsSig = '';
+  let lastProductsSig = '';
   let lastOffersSig = '';
   let lastCategoriesSig = '';
   let lastFaqSig = '';
@@ -171,6 +173,7 @@
     try {
       const data = await api('/api/admin/overview');
       const nextComplaints = data.complaints || [];
+      const nextProducts = data.products || [];
       const nextOffers = data.offers || [];
       const nextCategories = data.categories || [];
       const nextFaq = data.faq || [];
@@ -206,6 +209,18 @@
           isEditingInput && activeEl.closest && activeEl.closest('#panel-complaints');
         if (!typingInComplaints) {
           renderComplaints();
+        }
+      }
+
+      const nextProdSig = JSON.stringify(nextProducts);
+      if (nextProdSig !== lastProductsSig) {
+        lastProductsSig = nextProdSig;
+        state.products = nextProducts;
+        const typingInProducts =
+          isEditingInput && activeEl.closest && activeEl.closest('#panel-products');
+        if (!typingInProducts) {
+          renderProducts();
+          populateOfferProductDropdown();
         }
       }
 
@@ -384,6 +399,8 @@
     }).length;
     document.getElementById('stat-new-complaints').textContent = String(newCount);
     document.getElementById('stat-total-complaints').textContent = String(state.complaints.length);
+    const prodStatEl = document.getElementById('stat-products');
+    if (prodStatEl) prodStatEl.textContent = String(state.products.length);
     document.getElementById('stat-offers').textContent = String(state.offers.length);
     document.getElementById('stat-categories').textContent = String(state.categories.length);
     document.getElementById('stat-faq').textContent = String(state.faq.length);
@@ -606,6 +623,579 @@
     });
   }
 
+  // ---- Products Manager (Smart Fuzzy Search + Inline Price + Bulk Lock + CSV Import/Export) ----
+  const prodForm = document.getElementById('admin-product-form');
+  const prodCancelBtn = document.getElementById('prod-cancel-btn');
+  const prodImageFileInput = document.getElementById('prod-image-file');
+  const prodImagePreviewWrap = document.getElementById('prod-image-preview-wrap');
+  const prodImagePreview = document.getElementById('prod-image-preview');
+  const prodImageClearBtn = document.getElementById('prod-image-clear');
+  const prodSearchInput = document.getElementById('admin-products-search');
+  const prodCatFilter = document.getElementById('admin-products-cat-filter');
+  const prodStatusFilter = document.getElementById('admin-products-status-filter');
+  const prodSelectAll = document.getElementById('prod-select-all');
+  const prodSelectedCountEl = document.getElementById('prod-selected-count');
+  const prodExportCsvBtn = document.getElementById('prod-export-csv-btn');
+  const prodImportCsvInput = document.getElementById('prod-import-csv-file');
+
+  const selectedProductIds = new Set();
+  let pendingProdImageData = null;
+  let existingUploadedProdImageUrl = null;
+
+  const PRODUCT_STATUS_LABELS = {
+    available: 'متوفر',
+    out_of_stock: 'نفذت الكمية',
+    paused: 'معلّق للتحديث',
+    hidden: 'مخفي',
+  };
+
+  function setProdPreview(src) {
+    if (!prodImagePreviewWrap || !prodImagePreview) return;
+    if (src) {
+      prodImagePreview.src = src;
+      prodImagePreviewWrap.hidden = false;
+    } else {
+      prodImagePreview.src = '';
+      prodImagePreviewWrap.hidden = true;
+    }
+  }
+
+  function populateProductCategoryDropdowns() {
+    const formSel = document.getElementById('prod-category');
+    const cats = state.categories.filter(function (c) {
+      return c.id !== 'wholesale-retail';
+    });
+    if (formSel) {
+      const prev = formSel.value;
+      formSel.innerHTML = '';
+      cats.forEach(function (c) {
+        const opt = document.createElement('option');
+        opt.value = c.id;
+        opt.textContent = c.name;
+        formSel.appendChild(opt);
+      });
+      if (prev && cats.some(function (c) { return c.id === prev; })) formSel.value = prev;
+    }
+    if (prodCatFilter) {
+      const prevF = prodCatFilter.value || 'all';
+      prodCatFilter.innerHTML = '<option value="all">كل الأقسام</option>';
+      cats.forEach(function (c) {
+        const opt = document.createElement('option');
+        opt.value = c.id;
+        opt.textContent = c.name;
+        prodCatFilter.appendChild(opt);
+      });
+      prodCatFilter.value = prevF;
+    }
+  }
+
+  function populateOfferProductDropdown() {
+    const sel = document.getElementById('offer-linkedProductId');
+    if (!sel) return;
+    const prev = sel.value;
+    sel.innerHTML = '<option value="">عرض عام (غير مربوط بمنتج واحد)</option>';
+    state.products.forEach(function (p) {
+      const opt = document.createElement('option');
+      opt.value = p.id;
+      opt.textContent = p.name + ' (' + p.price + ' ج.م / ' + (p.unit || 'كيلو') + ')';
+      sel.appendChild(opt);
+    });
+    if (prev) sel.value = prev;
+  }
+
+  function getAdminCatName(catId) {
+    const found = state.categories.find(function (c) {
+      return c.id === catId;
+    });
+    return (found && found.name) || catId;
+  }
+
+  function updateSelectedProdCounter() {
+    if (prodSelectedCountEl) prodSelectedCountEl.textContent = String(selectedProductIds.size);
+  }
+
+  function resetProdForm() {
+    if (!prodForm) return;
+    prodForm.reset();
+    document.getElementById('prod-id').value = '';
+    document.getElementById('prod-unit').value = 'كيلو';
+    document.getElementById('prod-status').value = 'available';
+    document.getElementById('prod-featured').checked = false;
+    document.getElementById('prod-form-title').textContent = 'إضافة منتج جديد';
+    pendingProdImageData = null;
+    existingUploadedProdImageUrl = null;
+    if (prodImageFileInput) prodImageFileInput.value = '';
+    setProdPreview('');
+    if (prodCancelBtn) prodCancelBtn.hidden = true;
+  }
+
+  if (prodCancelBtn) prodCancelBtn.addEventListener('click', resetProdForm);
+
+  if (prodImageFileInput) {
+    prodImageFileInput.addEventListener('change', async function () {
+      const file = prodImageFileInput.files && prodImageFileInput.files[0];
+      if (!file) return;
+      if (!file.type || !file.type.startsWith('image/')) {
+        showToast('من فضلك اختر ملف صورة صحيح.', true);
+        prodImageFileInput.value = '';
+        return;
+      }
+      try {
+        const compressed = await compressOfferPhoto(file);
+        pendingProdImageData = compressed;
+        existingUploadedProdImageUrl = null;
+        setProdPreview(compressed);
+        showToast('تم تجهيز صورة المنتج للرفع.');
+      } catch (err) {
+        showToast(err.message || 'تعذر تجهيز الصورة.', true);
+      }
+    });
+  }
+
+  if (prodImageClearBtn) {
+    prodImageClearBtn.addEventListener('click', function () {
+      pendingProdImageData = null;
+      existingUploadedProdImageUrl = null;
+      if (prodImageFileInput) prodImageFileInput.value = '';
+      setProdPreview('');
+    });
+  }
+
+  if (prodForm) {
+    prodForm.addEventListener('submit', async function (e) {
+      e.preventDefault();
+      const id = document.getElementById('prod-id').value.trim();
+      const selectedPreset = document.getElementById('prod-image').value || null;
+      const payload = {
+        name: document.getElementById('prod-name').value.trim(),
+        categoryId: document.getElementById('prod-category').value,
+        unit: document.getElementById('prod-unit').value.trim() || 'كيلو',
+        price: Number(document.getElementById('prod-price').value),
+        status: document.getElementById('prod-status').value,
+        description: document.getElementById('prod-description').value.trim(),
+        featured: document.getElementById('prod-featured').checked,
+        image: existingUploadedProdImageUrl || selectedPreset,
+        imageData: pendingProdImageData || null,
+      };
+      try {
+        if (id) {
+          await api('/api/admin/products/' + encodeURIComponent(id), {
+            method: 'PUT',
+            body: JSON.stringify(payload),
+          });
+          showToast('تم تعديل المنتج وتحديث الموقع بنجاح.');
+        } else {
+          await api('/api/admin/products', {
+            method: 'POST',
+            body: JSON.stringify(payload),
+          });
+          showToast('تم إضافة المنتج ونشره في الموقع.');
+        }
+        resetProdForm();
+        await loadAll();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+  }
+
+  function getFilteredAdminProducts() {
+    const q = prodSearchInput ? prodSearchInput.value.trim() : '';
+    const cat = prodCatFilter ? prodCatFilter.value : 'all';
+    const st = prodStatusFilter ? prodStatusFilter.value : 'all';
+
+    let list = state.products.filter(function (p) {
+      if (cat !== 'all' && p.categoryId !== cat) return false;
+      if (st !== 'all' && p.status !== st) return false;
+      return true;
+    });
+
+    if (q && window.AlgalaaSearch) {
+      list = window.AlgalaaSearch.searchItems(list, q, function (p) {
+        return [p.name, getAdminCatName(p.categoryId), p.description || '', p.unit || ''];
+      });
+    }
+    return list;
+  }
+
+  function renderProducts() {
+    const container = document.getElementById('products-admin-list');
+    if (!container) return;
+    populateProductCategoryDropdowns();
+    populateOfferProductDropdown();
+
+    const list = getFilteredAdminProducts();
+    const badge = document.getElementById('admin-products-count-badge');
+    if (badge) badge.textContent = list.length + ' / ' + state.products.length + ' منتج';
+
+    container.innerHTML = '';
+    if (list.length === 0) {
+      container.innerHTML = '<div class="empty-state">لا توجد منتجات مطابقة للبحث أو التصفية الحالية.</div>';
+      updateSelectedProdCounter();
+      return;
+    }
+
+    list.forEach(function (prod) {
+      const card = document.createElement('article');
+      card.className = 'admin-item-card' + (prod.status === 'out_of_stock' || prod.status === 'paused' ? ' is-new' : '');
+
+      const top = document.createElement('div');
+      top.className = 'admin-item-top';
+
+      const leftHead = document.createElement('div');
+      leftHead.className = 'admin-prod-head-left';
+
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = selectedProductIds.has(prod.id);
+      cb.setAttribute('aria-label', 'تحديد ' + prod.name);
+      cb.addEventListener('change', function () {
+        if (cb.checked) selectedProductIds.add(prod.id);
+        else selectedProductIds.delete(prod.id);
+        updateSelectedProdCounter();
+      });
+
+      const title = document.createElement('span');
+      title.className = 'admin-item-title';
+      title.textContent = prod.name;
+
+      leftHead.appendChild(cb);
+      leftHead.appendChild(title);
+
+      const pill = document.createElement('span');
+      pill.className =
+        'admin-status-pill ' +
+        (prod.status === 'available'
+          ? 'pill-resolved'
+          : prod.status === 'out_of_stock'
+            ? 'pill-new'
+            : 'pill-in_progress');
+      pill.textContent = PRODUCT_STATUS_LABELS[prod.status] || prod.status;
+
+      top.appendChild(leftHead);
+      top.appendChild(pill);
+      card.appendChild(top);
+
+      const meta = document.createElement('div');
+      meta.className = 'admin-item-meta';
+      const catSpan = document.createElement('span');
+      catSpan.className = 'admin-branch-badge';
+      catSpan.textContent = getAdminCatName(prod.categoryId);
+      const unitSpan = document.createElement('span');
+      unitSpan.textContent = 'الوحدة: ' + (prod.unit || 'كيلو');
+      meta.appendChild(catSpan);
+      meta.appendChild(unitSpan);
+      const linkedOffer = state.offers.find(function (o) {
+        return o.linkedProductId === prod.id && o.status !== 'ended';
+      });
+      if (linkedOffer) {
+        const offSpan = document.createElement('span');
+        offSpan.className = 'admin-branch-badge';
+        offSpan.textContent = '🔥 مربوط بعرض: ' + linkedOffer.title;
+        meta.appendChild(offSpan);
+      }
+      card.appendChild(meta);
+
+      if (prod.image) {
+        const thumb = document.createElement('img');
+        thumb.src = prod.image;
+        thumb.alt = prod.name;
+        thumb.className = 'admin-offer-thumb';
+        thumb.loading = 'lazy';
+        card.appendChild(thumb);
+      }
+
+      // Quick Inline Price Update Row
+      const inlinePriceRow = document.createElement('div');
+      inlinePriceRow.className = 'admin-prod-inline-price';
+      const pLabel = document.createElement('span');
+      pLabel.textContent = 'السعر:';
+      const pInput = document.createElement('input');
+      pInput.type = 'number';
+      pInput.step = '0.5';
+      pInput.min = '0';
+      pInput.value = String(prod.price);
+      const savePriceBtn = document.createElement('button');
+      savePriceBtn.type = 'button';
+      savePriceBtn.className = 'btn btn-primary btn-sm';
+      savePriceBtn.textContent = 'حفظ السعر';
+      savePriceBtn.addEventListener('click', async function () {
+        const nextPrice = Number(pInput.value);
+        if (!Number.isFinite(nextPrice) || nextPrice < 0) {
+          showToast('اكتب سعرًا صحيحًا.', true);
+          return;
+        }
+        try {
+          await api('/api/admin/products/' + encodeURIComponent(prod.id), {
+            method: 'PUT',
+            body: JSON.stringify({ price: nextPrice }),
+          });
+          showToast('تم تحديث سعر "' + prod.name + '" فورًا.');
+          await loadAll();
+        } catch (err) {
+          showToast(err.message, true);
+        }
+      });
+      inlinePriceRow.appendChild(pLabel);
+      inlinePriceRow.appendChild(pInput);
+      inlinePriceRow.appendChild(savePriceBtn);
+      card.appendChild(inlinePriceRow);
+
+      // Quick 1-click Status Controls + Full Edit + Delete
+      const controls = document.createElement('div');
+      controls.className = 'admin-item-controls';
+
+      const statusSelect = document.createElement('select');
+      statusSelect.className = 'admin-note-input';
+      statusSelect.style.flex = '0 0 auto';
+      ['available', 'out_of_stock', 'paused', 'hidden'].forEach(function (st) {
+        const opt = document.createElement('option');
+        opt.value = st;
+        opt.textContent = PRODUCT_STATUS_LABELS[st];
+        if (prod.status === st) opt.selected = true;
+        statusSelect.appendChild(opt);
+      });
+      statusSelect.addEventListener('change', async function () {
+        try {
+          await api('/api/admin/products/' + encodeURIComponent(prod.id), {
+            method: 'PUT',
+            body: JSON.stringify({ status: statusSelect.value }),
+          });
+          showToast(
+            statusSelect.value === 'out_of_stock'
+              ? 'تم تحويل المنتج إلى "نفذت الكمية" وإغلاق أي عرض مربوط به تلقائيًا.'
+              : 'تم تحديث حالة المنتج فورًا.'
+          );
+          await loadAll();
+        } catch (err) {
+          showToast(err.message, true);
+        }
+      });
+
+      const editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.className = 'btn btn-outline btn-sm';
+      editBtn.textContent = 'تعديل كامل';
+      editBtn.addEventListener('click', function () {
+        document.getElementById('prod-id').value = prod.id;
+        document.getElementById('prod-name').value = prod.name;
+        document.getElementById('prod-category').value = prod.categoryId || 'grocery';
+        document.getElementById('prod-unit').value = prod.unit || 'كيلو';
+        document.getElementById('prod-price').value = String(prod.price);
+        document.getElementById('prod-status').value = prod.status || 'available';
+        document.getElementById('prod-description').value = prod.description || '';
+        document.getElementById('prod-featured').checked = Boolean(prod.featured);
+        const imgSel = document.getElementById('prod-image');
+        const isCustomUploaded = prod.image && prod.image.indexOf('/api/offer-images/') === 0;
+        pendingProdImageData = null;
+        if (prodImageFileInput) prodImageFileInput.value = '';
+        if (isCustomUploaded) {
+          existingUploadedProdImageUrl = prod.image;
+          imgSel.value = '';
+          setProdPreview(prod.image);
+        } else {
+          existingUploadedProdImageUrl = null;
+          imgSel.value = prod.image || '';
+          setProdPreview('');
+        }
+        document.getElementById('prod-form-title').textContent = 'تعديل منتج: ' + prod.name;
+        if (prodCancelBtn) prodCancelBtn.hidden = false;
+        prodForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
+
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'btn btn-danger btn-sm';
+      delBtn.textContent = 'حذف';
+      delBtn.addEventListener('click', async function () {
+        if (!confirm('حذف المنتج "' + prod.name + '" نهائيًا؟')) return;
+        try {
+          await api('/api/admin/products/' + encodeURIComponent(prod.id), { method: 'DELETE' });
+          selectedProductIds.delete(prod.id);
+          showToast('تم حذف المنتج وتحديث الموقع.');
+          await loadAll();
+        } catch (err) {
+          showToast(err.message, true);
+        }
+      });
+
+      controls.appendChild(statusSelect);
+      controls.appendChild(editBtn);
+      controls.appendChild(delBtn);
+      card.appendChild(controls);
+      container.appendChild(card);
+    });
+
+    updateSelectedProdCounter();
+  }
+
+  if (prodSearchInput) prodSearchInput.addEventListener('input', renderProducts);
+  if (prodCatFilter) prodCatFilter.addEventListener('change', renderProducts);
+  if (prodStatusFilter) prodStatusFilter.addEventListener('change', renderProducts);
+
+  if (prodSelectAll) {
+    prodSelectAll.addEventListener('change', function () {
+      const visible = getFilteredAdminProducts();
+      visible.forEach(function (p) {
+        if (prodSelectAll.checked) selectedProductIds.add(p.id);
+        else selectedProductIds.delete(p.id);
+      });
+      renderProducts();
+    });
+  }
+
+  document.querySelectorAll('[data-bulk-status]').forEach(function (btn) {
+    btn.addEventListener('click', async function () {
+      const ids = Array.from(selectedProductIds);
+      if (ids.length === 0) {
+        showToast('حدّد منتجًا واحدًا على الأقل من القائمة أولًا.', true);
+        return;
+      }
+      const nextStatus = btn.getAttribute('data-bulk-status');
+      try {
+        await api('/api/admin/products/bulk', {
+          method: 'POST',
+          body: JSON.stringify({ action: 'status', status: nextStatus, ids: ids }),
+        });
+        selectedProductIds.clear();
+        if (prodSelectAll) prodSelectAll.checked = false;
+        showToast('تم تحديث حالة ' + ids.length + ' منتج دفعة واحدة.');
+        await loadAll();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+  });
+
+  const prodBulkDelBtn = document.getElementById('prod-bulk-delete-btn');
+  if (prodBulkDelBtn) {
+    prodBulkDelBtn.addEventListener('click', async function () {
+      const ids = Array.from(selectedProductIds);
+      if (ids.length === 0) {
+        showToast('حدّد منتجًا واحدًا على الأقل أولًا.', true);
+        return;
+      }
+      if (!confirm('حذف ' + ids.length + ' منتج محدد نهائيًا؟')) return;
+      try {
+        await api('/api/admin/products/bulk', {
+          method: 'POST',
+          body: JSON.stringify({ action: 'delete', ids: ids }),
+        });
+        selectedProductIds.clear();
+        if (prodSelectAll) prodSelectAll.checked = false;
+        showToast('تم حذف المنتجات المحددة.');
+        await loadAll();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+  }
+
+  // CSV Export (UTF-8 BOM for Arabic Excel)
+  if (prodExportCsvBtn) {
+    prodExportCsvBtn.addEventListener('click', function () {
+      function csvCell(v) {
+        const s = String(v === null || v === undefined ? '' : v).replace(/"/g, '""');
+        return '"' + s + '"';
+      }
+      const header = ['الاسم', 'القسم', 'الوحدة', 'السعر', 'الحالة', 'الوصف'].map(csvCell).join(',');
+      const rows = state.products.map(function (p) {
+        return [
+          p.name,
+          p.categoryId,
+          p.unit || 'كيلو',
+          p.price,
+          p.status || 'available',
+          p.description || '',
+        ]
+          .map(csvCell)
+          .join(',');
+      });
+      const blob = new Blob(['\uFEFF' + [header].concat(rows).join('\r\n')], {
+        type: 'text/csv;charset=utf-8;',
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'algalaa-products.csv';
+      a.click();
+      setTimeout(function () {
+        URL.revokeObjectURL(url);
+      }, 1500);
+    });
+  }
+
+  // CSV Import
+  if (prodImportCsvInput) {
+    prodImportCsvInput.addEventListener('change', async function () {
+      const file = prodImportCsvInput.files && prodImportCsvInput.files[0];
+      prodImportCsvInput.value = '';
+      if (!file) return;
+      try {
+        const text = (await file.text()).replace(/^\uFEFF/, '');
+        const lines = text.split(/\r?\n/).filter(function (l) {
+          return l.trim().length > 0;
+        });
+        if (lines.length < 2) {
+          showToast('الملف فارغ أو لا يحتوي على صفوف منتجات.', true);
+          return;
+        }
+        function parseCsvLine(line) {
+          const out = [];
+          let cur = '';
+          let inQ = false;
+          for (let i = 0; i < line.length; i++) {
+            const ch = line[i];
+            if (inQ) {
+              if (ch === '"' && line[i + 1] === '"') {
+                cur += '"';
+                i++;
+              } else if (ch === '"') {
+                inQ = false;
+              } else {
+                cur += ch;
+              }
+            } else if (ch === '"') {
+              inQ = true;
+            } else if (ch === ',' || ch === ';') {
+              out.push(cur.trim());
+              cur = '';
+            } else {
+              cur += ch;
+            }
+          }
+          out.push(cur.trim());
+          return out;
+        }
+        const items = [];
+        for (let i = 1; i < lines.length; i++) {
+          const cols = parseCsvLine(lines[i]);
+          if (!cols[0] || isNaN(Number(cols[3]))) continue;
+          items.push({
+            name: cols[0],
+            categoryId: cols[1] || 'grocery',
+            unit: cols[2] || 'كيلو',
+            price: Number(cols[3]),
+            status: cols[4] || 'available',
+            description: cols[5] || '',
+          });
+        }
+        if (items.length === 0) {
+          showToast('لم يتم العثور على صفوف صالحة في الملف.', true);
+          return;
+        }
+        const res = await api('/api/admin/products/import', {
+          method: 'POST',
+          body: JSON.stringify({ items: items }),
+        });
+        showToast('تم الاستيراد بنجاح: أُضيف ' + res.added + ' وتحدّث ' + res.updated + ' منتج.');
+        await loadAll();
+      } catch (err) {
+        showToast(err.message || 'تعذر قراءة الملف.', true);
+      }
+    });
+  }
+
   // ---- Offers ----
   const offerForm = document.getElementById('admin-offer-form');
   const offerCancelBtn = document.getElementById('offer-cancel-btn');
@@ -727,6 +1317,11 @@
       status: soldOut ? 'ended' : 'active',
       endedReason: soldOut ? 'sold_out' : null,
       price: document.getElementById('offer-price').value.trim() || null,
+      linkedProductId: (document.getElementById('offer-linkedProductId') && document.getElementById('offer-linkedProductId').value) || null,
+      offerPrice:
+        document.getElementById('offer-offerPrice') && document.getElementById('offer-offerPrice').value.trim() !== ''
+          ? Number(document.getElementById('offer-offerPrice').value)
+          : null,
       image: existingUploadedOfferImageUrl || selectedPreset,
       imageData: pendingOfferImageData || null,
     };
@@ -805,7 +1400,19 @@
 
       const body = document.createElement('p');
       body.className = 'admin-item-body';
-      body.textContent = offer.description + (offer.price ? '\nالسعر: ' + offer.price : '');
+      const linkedProd = offer.linkedProductId
+        ? state.products.find(function (p) { return p.id === offer.linkedProductId; })
+        : null;
+      body.textContent =
+        offer.description +
+        (offer.price ? '\nالسعر: ' + offer.price : '') +
+        (linkedProd
+          ? '\nمربوط بالمنتج: ' +
+            linkedProd.name +
+            (offer.offerPrice !== null && offer.offerPrice !== undefined
+              ? ' (سعر العرض: ' + offer.offerPrice + ' ج.م)'
+              : '')
+          : '');
       card.appendChild(body);
 
       const controls = document.createElement('div');
@@ -830,6 +1437,8 @@
               status: nextSoldOut ? 'ended' : 'active',
               endedReason: nextSoldOut ? 'sold_out' : null,
               price: offer.price || null,
+              linkedProductId: offer.linkedProductId || null,
+              offerPrice: offer.offerPrice !== undefined ? offer.offerPrice : null,
               image: offer.image || null,
             }),
           });
@@ -857,6 +1466,10 @@
         document.getElementById('offer-untilStockLasts').checked = Boolean(offer.untilStockLasts);
         document.getElementById('offer-soldOut').checked = isEnded;
         document.getElementById('offer-price').value = offer.price || '';
+        const lpEl = document.getElementById('offer-linkedProductId');
+        const opEl = document.getElementById('offer-offerPrice');
+        if (lpEl) lpEl.value = offer.linkedProductId || '';
+        if (opEl) opEl.value = offer.offerPrice !== null && offer.offerPrice !== undefined ? String(offer.offerPrice) : '';
         const imgSel = document.getElementById('offer-image');
         const isCustomUploaded = offer.image && offer.image.indexOf('/api/offer-images/') === 0;
         pendingOfferImageData = null;
@@ -1469,6 +2082,141 @@
     });
   }
 
+  // ---- Site Maintenance & Per-Page Locks ----
+  const maintForm = document.getElementById('admin-maintenance-form');
+  const maintOpenAllBtn = document.getElementById('maint-open-all-btn');
+  const maintBanner = document.getElementById('maintenance-active-banner');
+  const maintBannerText = document.getElementById('maintenance-active-banner-text');
+  const maintUnlockAllBtn = document.getElementById('maintenance-unlock-all-btn');
+
+  const MAINT_PAGE_NAMES = {
+    products: 'المنتجات والأسعار',
+    offers: 'العروض',
+    categories: 'الأقسام',
+    faq: 'الأسئلة الشائعة',
+    complaints: 'الشكاوى',
+    contact: 'اتصل بنا',
+  };
+
+  const MAINT_PRESETS = {
+    prices: {
+      title: 'جاري تحديث الأسعار والمنتجات الآن',
+      message: 'جاري تحديث الأسعار والمنتجات الآن — نعود خلال دقائق، وفرعنا مفتوح كالمعتاد في كفر صقر.',
+    },
+    maintenance: {
+      title: 'الموقع تحت الصيانة مؤقتًا',
+      message: 'نعمل حاليًا على صيانة وتطوير الموقع لتقديم خدمة أفضل — نعود قريبًا، ونسعد باستقبالكم في فرعنا بكفر صقر.',
+    },
+    offers_prep: {
+      title: 'جاري تجهيز عروض وتخفيضات جديدة',
+      message: 'بنجهزلكم عروض جديدة ومميزة حاليًا — تابعونا بعد قليل أو شرّفونا في الفرع مباشرة.',
+    },
+    inventory: {
+      title: 'جاري تحديث المخزون والمنتجات',
+      message: 'نراجع حاليًا توافر المنتجات والأصناف الجديدة — نعود خلال وقت قصير، وفرعنا شغال كالمعتاد.',
+    },
+  };
+
+  const maintPresetEl = document.getElementById('maint-preset');
+  const maintTitleEl = document.getElementById('maint-title');
+  const maintMsgEl = document.getElementById('maint-message');
+
+  if (maintPresetEl) {
+    maintPresetEl.addEventListener('change', function () {
+      const p = MAINT_PRESETS[maintPresetEl.value];
+      if (p) {
+        if (maintTitleEl) maintTitleEl.value = p.title;
+        if (maintMsgEl) maintMsgEl.value = p.message;
+      } else if (maintTitleEl) {
+        maintTitleEl.focus();
+      }
+    });
+  }
+
+  function renderMaintenance() {
+    const m = (state.settings && state.settings.maintenance) || {};
+    const closedPages = Array.isArray(m.closedPages) ? m.closedPages : [];
+    const siteClosedEl = document.getElementById('maint-siteClosed');
+    if (siteClosedEl) siteClosedEl.checked = Boolean(m.siteClosed);
+    if (maintPresetEl) maintPresetEl.value = m.preset || 'prices';
+    if (maintTitleEl) {
+      maintTitleEl.value =
+        m.title || (MAINT_PRESETS[m.preset || 'prices'] && MAINT_PRESETS[m.preset || 'prices'].title) || '';
+    }
+    if (maintMsgEl) {
+      maintMsgEl.value =
+        m.message ||
+        'جاري تحديث الأسعار والمنتجات الآن — نعود خلال دقائق، وفرعنا مفتوح كالمعتاد في كفر صقر.';
+    }
+    document.querySelectorAll('input[name="closedPages"]').forEach(function (cb) {
+      cb.checked = closedPages.indexOf(cb.value) !== -1;
+    });
+
+    if (maintBanner && maintBannerText) {
+      if (m.siteClosed) {
+        maintBannerText.textContent = '⚠️ تنبيه: الموقع بالكامل في وضع الصيانة حاليًا ومقفول عن الزوار.';
+        maintBanner.hidden = false;
+      } else if (closedPages.length > 0) {
+        const names = closedPages
+          .map(function (k) {
+            return MAINT_PAGE_NAMES[k] || k;
+          })
+          .join('، ');
+        maintBannerText.textContent = '⚠️ تنبيه: صفحات مقفولة حاليًا للتحديث (' + names + ').';
+        maintBanner.hidden = false;
+      } else {
+        maintBanner.hidden = true;
+      }
+    }
+  }
+
+  async function saveMaintenanceState(payload, msg) {
+    try {
+      await api('/api/admin/maintenance', {
+        method: 'PUT',
+        body: JSON.stringify(payload),
+      });
+      showToast(msg || 'تم تحديث حالة الصيانة وقفل الصفحات فورًا.');
+      await loadAll();
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  }
+
+  if (maintForm) {
+    maintForm.addEventListener('submit', function (e) {
+      e.preventDefault();
+      const closedPages = Array.from(document.querySelectorAll('input[name="closedPages"]:checked')).map(
+        function (cb) {
+          return cb.value;
+        }
+      );
+      saveMaintenanceState({
+        siteClosed: document.getElementById('maint-siteClosed').checked,
+        closedPages: closedPages,
+        preset: (maintPresetEl && maintPresetEl.value) || 'custom',
+        title: (maintTitleEl && maintTitleEl.value.trim()) || '',
+        message: (maintMsgEl && maintMsgEl.value.trim()) || '',
+      });
+    });
+  }
+
+  function unlockEverythingNow() {
+    saveMaintenanceState(
+      {
+        siteClosed: false,
+        closedPages: [],
+        preset: (maintPresetEl && maintPresetEl.value) || 'prices',
+        title: (maintTitleEl && maintTitleEl.value.trim()) || '',
+        message: (maintMsgEl && maintMsgEl.value.trim()) || '',
+      },
+      'تم فتح الموقع وكل الصفحات للزوار بنجاح.'
+    );
+  }
+
+  if (maintOpenAllBtn) maintOpenAllBtn.addEventListener('click', unlockEverythingNow);
+  if (maintUnlockAllBtn) maintUnlockAllBtn.addEventListener('click', unlockEverythingNow);
+
   // ---- Admin Own Password Change ----
   const adminChangePassForm = document.getElementById('admin-change-pass-form');
   if (adminChangePassForm) {
@@ -1582,12 +2330,14 @@
   async function loadAll() {
     const data = await api('/api/admin/overview');
     state.complaints = data.complaints || [];
+    state.products = data.products || [];
     state.offers = data.offers || [];
     state.categories = data.categories || [];
     state.faq = data.faq || [];
     state.settings = data.settings || {};
     state.notifications = data.notifications || {};
     lastComplaintsSig = JSON.stringify(state.complaints);
+    lastProductsSig = JSON.stringify(state.products);
     lastOffersSig = JSON.stringify(state.offers);
     lastCategoriesSig = JSON.stringify(state.categories);
     lastFaqSig = JSON.stringify(state.faq);
@@ -1606,10 +2356,12 @@
     }
     updateStats();
     renderComplaints();
+    renderProducts();
     renderOffers();
     renderCategories();
     renderFaq();
     renderSettings();
+    renderMaintenance();
     renderNotifications();
     renderDeveloper();
   }

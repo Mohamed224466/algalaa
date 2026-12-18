@@ -98,6 +98,7 @@ export const SITE = {
 
   endpoints: {
     offers: '/data/offers.json',
+    products: '/data/products.json',
     categories: '/data/categories.json',
     faq: '/data/faq.json',
     complaints: '/api/complaints',
@@ -105,6 +106,7 @@ export const SITE = {
 
   nav: [
     { href: '/', label: 'الرئيسية', key: 'home' },
+    { href: '/products', label: 'المنتجات والأسعار', key: 'products' },
     { href: '/offers', label: 'العروض', key: 'offers' },
     { href: '/categories', label: 'الأقسام', key: 'categories' },
     { href: '/faq', label: 'الأسئلة الشائعة', key: 'faq' },
@@ -114,6 +116,7 @@ export const SITE = {
 
   routes: [
     { path: '/', priority: '1.0', changefreq: 'weekly' },
+    { path: '/products', priority: '0.95', changefreq: 'daily' },
     { path: '/offers', priority: '0.9', changefreq: 'daily' },
     { path: '/categories', priority: '0.9', changefreq: 'monthly' },
     { path: '/faq', priority: '0.7', changefreq: 'monthly' },

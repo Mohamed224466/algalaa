@@ -1,0 +1,160 @@
+{
+  "items": [
+    {
+      "id": "prod-cashew-roasted",
+      "name": "كاجو محمص فاخر",
+      "categoryId": "nuts",
+      "unit": "كيلو",
+      "price": 680,
+      "wholesalePrice": 640,
+      "status": "available",
+      "description": "كاجو فيتنامي مقاس كبير محمص طازج يوميًا داخل محمصة الجلاء.",
+      "image": "/assets/img/showcase-nuts.webp",
+      "featured": true
+    },
+    {
+      "id": "prod-pistachio-halabi",
+      "name": "فستق حلبي محمص",
+      "categoryId": "nuts",
+      "unit": "كيلو",
+      "price": 760,
+      "wholesalePrice": 720,
+      "status": "available",
+      "description": "فستق محمص مملح خفيف مفتوح القشرة بقرمشة ممتازة.",
+      "image": "/assets/img/showcase-nuts.webp",
+      "featured": true
+    },
+    {
+      "id": "prod-almonds-roasted",
+      "name": "لوز أمريكي محمص",
+      "categoryId": "nuts",
+      "unit": "كيلو",
+      "price": 520,
+      "wholesalePrice": 485,
+      "status": "available",
+      "description": "لوز فاخر مقشر ومحمص طازج متاح بالوزن المطلوب.",
+      "image": "/assets/img/showcase-nuts.webp",
+      "featured": false
+    },
+    {
+      "id": "prod-hazelnut-roasted",
+      "name": "بندق محمص مقشر",
+      "categoryId": "nuts",
+      "unit": "كيلو",
+      "price": 590,
+      "wholesalePrice": 555,
+      "status": "available",
+      "description": "بندق تركي محمص مقشر طازج مناسب للضيافة والحلويات.",
+      "image": "/assets/img/showcase-nuts.webp",
+      "featured": false
+    },
+    {
+      "id": "prod-yellow-lentils",
+      "name": "عدس أصفر بلدي منقى",
+      "categoryId": "legumes-grains",
+      "unit": "كيلو",
+      "price": 72,
+      "wholesalePrice": 66,
+      "status": "available",
+      "description": "عدس أصفر درجة أولى منقى تمامًا وجاهز للطبخ.",
+      "image": "/assets/img/showcase-grains.webp",
+      "featured": true
+    },
+    {
+      "id": "prod-white-beans",
+      "name": "فاصوليا بيضاء فاخرة",
+      "categoryId": "legumes-grains",
+      "unit": "كيلو",
+      "price": 84,
+      "wholesalePrice": 78,
+      "status": "available",
+      "description": "فاصوليا بيضاء بلدي حبة كاملة سريعة التسوية.",
+      "image": "/assets/img/showcase-grains.webp",
+      "featured": false
+    },
+    {
+      "id": "prod-fava-beans",
+      "name": "فول تدميس بلدي",
+      "categoryId": "legumes-grains",
+      "unit": "كيلو",
+      "price": 58,
+      "wholesalePrice": 52,
+      "status": "available",
+      "description": "فول بلدي عريض منقى مخصوص للتدميس بقشرة رقيقة.",
+      "image": "/assets/img/showcase-grains.webp",
+      "featured": false
+    },
+    {
+      "id": "prod-spices-pack-box",
+      "name": "مجموعة توابل معلبة أصلية",
+      "categoryId": "spices",
+      "unit": "عبوة",
+      "price": 95,
+      "wholesalePrice": 85,
+      "status": "available",
+      "description": "عبوات توابل وبهارات ماركات معلبة ومختومة بتاريخ صلاحية واضح.",
+      "image": "/assets/img/showcase-spices.webp",
+      "featured": true
+    },
+    {
+      "id": "prod-black-pepper-jar",
+      "name": "فلفل أسود مطحون معلب",
+      "categoryId": "spices",
+      "unit": "عبوة",
+      "price": 65,
+      "wholesalePrice": 58,
+      "status": "available",
+      "description": "فلفل أسود نقي ماركة أصلية في برطمان محكم الغلق.",
+      "image": "/assets/img/showcase-spices.webp",
+      "featured": false
+    },
+    {
+      "id": "prod-dates-siwi",
+      "name": "تمر سيوي طري فاخر",
+      "categoryId": "seasonal",
+      "unit": "كيلو",
+      "price": 95,
+      "wholesalePrice": 85,
+      "status": "available",
+      "description": "تمور سيوية طازجة منتقاة بعناية بطعم طبيعي ممتاز.",
+      "image": "/assets/img/showcase-nuts.webp",
+      "featured": true
+    },
+    {
+      "id": "prod-golden-raisins",
+      "name": "زبيب إيراني ذهبي",
+      "categoryId": "seasonal",
+      "unit": "كيلو",
+      "price": 210,
+      "wholesalePrice": 190,
+      "status": "out_of_stock",
+      "description": "زبيب ذهبي نباتي بدون بذر — مثالي للحلويات والياميش.",
+      "image": "/assets/img/showcase-nuts.webp",
+      "featured": false
+    },
+    {
+      "id": "prod-family-tea",
+      "name": "شاي ناعم عبوة عائلية 250 جم",
+      "categoryId": "grocery",
+      "unit": "عبوة",
+      "price": 68,
+      "wholesalePrice": 62,
+      "status": "available",
+      "description": "شاي كيني ناعم ماركة أصلية مختومة متوفر يوميًا في بقالة الجلاء.",
+      "image": "/assets/img/showcase-spices.webp",
+      "featured": true
+    },
+    {
+      "id": "prod-bee-honey",
+      "name": "عسل نحل طبيعي 1 كيلو",
+      "categoryId": "grocery",
+      "unit": "برطمان",
+      "price": 185,
+      "wholesalePrice": 165,
+      "status": "available",
+      "description": "عسل نحل نقي مختوم من مناحل موثوقة بوزن صافي 1 كيلو.",
+      "image": "/assets/img/showcase-spices.webp",
+      "featured": false
+    }
+  ]
+}

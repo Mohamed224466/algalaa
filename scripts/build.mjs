@@ -3,6 +3,7 @@ import path from 'node:path';
 import { SITE, refreshSiteFromSettings } from '../src/config/site.mjs';
 import { buildCanonical } from '../src/templates/seo.mjs';
 import { renderHomePage } from '../src/pages/home.mjs';
+import { renderProductsPage } from '../src/pages/products.mjs';
 import { renderOffersPage } from '../src/pages/offers.mjs';
 import { renderCategoriesPage } from '../src/pages/categories.mjs';
 import { renderFaqPage } from '../src/pages/faq.mjs';
@@ -78,6 +79,9 @@ export async function build() {
   refreshSiteFromSettings();
 
   const categoriesData = await readJson(path.join(SRC, 'data', 'categories.json'));
+  const productsData = await readJson(path.join(SRC, 'data', 'products.json')).catch(() => ({
+    items: [],
+  }));
   const offersData = await readJson(path.join(SRC, 'data', 'offers.json'));
   const faqData = await readJson(path.join(SRC, 'data', 'faq.json'));
 
@@ -116,10 +120,19 @@ export async function build() {
     'utf8'
   );
 
-  // Render all 6 public SEO routes + Admin panel + 404
+  // Render all 7 public SEO routes + Admin panel + Developer Portal + 404
   await writeRoute(
     '/',
     renderHomePage({
+      categories: categoriesData.items || [],
+      products: productsData.items || [],
+      offers: offersData.offers || [],
+    })
+  );
+  await writeRoute(
+    '/products',
+    renderProductsPage({
+      products: productsData.items || [],
       categories: categoriesData.items || [],
       offers: offersData.offers || [],
     })

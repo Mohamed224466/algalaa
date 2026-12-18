@@ -89,6 +89,10 @@ export function renderAdminPage({ mode = 'admin' } = {}) {
           <strong class="admin-stat-num" id="stat-total-complaints">0</strong>
         </div>
         <div class="admin-stat-card">
+          <span class="admin-stat-label">المنتجات</span>
+          <strong class="admin-stat-num" id="stat-products">0</strong>
+        </div>
+        <div class="admin-stat-card">
           <span class="admin-stat-label">العروض المسجلة</span>
           <strong class="admin-stat-num" id="stat-offers">0</strong>
         </div>
@@ -103,6 +107,10 @@ export function renderAdminPage({ mode = 'admin' } = {}) {
       </div>
 
       <div id="admin-toast" class="admin-toast" role="status" aria-live="polite" hidden></div>
+      <div id="maintenance-active-banner" class="admin-maint-banner" role="alert" hidden>
+        <span id="maintenance-active-banner-text">⚠️ تنبيه: وضع الصيانة / قفل الصفحات مفعّل حاليًا.</span>
+        <button type="button" class="btn btn-gold btn-sm" id="maintenance-unlock-all-btn">فتح الكل الآن</button>
+      </div>
       <div id="new-complaint-banner" class="admin-alert-banner" role="alert" hidden>
         <span id="new-complaint-banner-text">🔔 وصلت شكوى جديدة من الموقع!</span>
         <button type="button" class="btn btn-gold btn-sm" id="new-complaint-banner-btn">عرض الشكاوى الآن</button>
@@ -111,6 +119,9 @@ export function renderAdminPage({ mode = 'admin' } = {}) {
       <nav class="admin-tabs" role="tablist" aria-label="أقسام لوحة التحكم">
         <button type="button" class="admin-tab is-active" role="tab" aria-selected="true" data-tab="complaints">
           الشكاوى الواردة <span class="admin-badge" id="tab-badge-complaints">0</span>
+        </button>
+        <button type="button" class="admin-tab" role="tab" aria-selected="false" data-tab="products">
+          المنتجات والأسعار
         </button>
         <button type="button" class="admin-tab" role="tab" aria-selected="false" data-tab="offers">
           العروض
@@ -151,6 +162,145 @@ export function renderAdminPage({ mode = 'admin' } = {}) {
         <div id="complaints-admin-list" class="admin-items-stack"></div>
       </div>
 
+      <!-- Tab 1.5: Products & Prices -->
+      <div class="admin-panel" id="panel-products" role="tabpanel" hidden>
+        <div class="admin-split-grid">
+          <div class="admin-items-stack">
+            <div class="surface-card">
+              <h2 id="prod-form-title">إضافة منتج جديد</h2>
+              <form id="admin-product-form" class="complaints-form">
+                <input type="hidden" id="prod-id">
+                <div class="form-field">
+                  <label for="prod-name">اسم المنتج</label>
+                  <input type="text" id="prod-name" required placeholder="مثال: كاجو محمص فاخر">
+                </div>
+                <div class="admin-row-2">
+                  <div class="form-field">
+                    <label for="prod-category">القسم</label>
+                    <select id="prod-category" required></select>
+                  </div>
+                  <div class="form-field">
+                    <label for="prod-unit">وحدة البيع</label>
+                    <input type="text" id="prod-unit" list="prod-unit-options" value="كيلو" required placeholder="كيلو / عبوة / قطعة">
+                    <datalist id="prod-unit-options">
+                      <option value="كيلو"></option>
+                      <option value="نص كيلو"></option>
+                      <option value="ربع كيلو"></option>
+                      <option value="عبوة"></option>
+                      <option value="برطمان"></option>
+                      <option value="كيس"></option>
+                      <option value="زجاجة"></option>
+                      <option value="كرتونة"></option>
+                      <option value="قطعة"></option>
+                    </datalist>
+                  </div>
+                </div>
+                <div class="form-field">
+                  <label for="prod-price">السعر (ج.م)</label>
+                  <input type="number" id="prod-price" step="0.5" min="0" required placeholder="مثال: 680">
+                </div>
+                <div class="form-field">
+                  <label for="prod-status">حالة المنتج على الموقع</label>
+                  <select id="prod-status">
+                    <option value="available">متوفر (ظاهر ويمكن إضافته لقائمة المشتريات)</option>
+                    <option value="out_of_stock">نفذت الكمية مؤقتًا (يقفل العرض المربوط تلقائيًا)</option>
+                    <option value="paused">معلّق للتحديث (يظهر "جاري تحديث السعر")</option>
+                    <option value="hidden">مخفي تمامًا من الموقع (موسمي / مؤرشف)</option>
+                  </select>
+                </div>
+                <div class="form-field">
+                  <label for="prod-description">وصف مختصر (اختياري)</label>
+                  <textarea id="prod-description" rows="2" placeholder="مثال: تحميص يومي طازج..."></textarea>
+                </div>
+                <label class="admin-check-row">
+                  <input type="checkbox" id="prod-featured">
+                  <span>عرض ضمن مختارات الصفحة الرئيسية</span>
+                </label>
+                <div class="form-field">
+                  <label for="prod-image-file">رفع صورة للمنتج من التليفون (اختياري)</label>
+                  <input type="file" id="prod-image-file" accept="image/*">
+                  <div id="prod-image-preview-wrap" class="offer-upload-preview" hidden>
+                    <img id="prod-image-preview" src="" alt="معاينة صورة المنتج">
+                    <button type="button" class="btn btn-danger btn-sm" id="prod-image-clear">إزالة الصورة</button>
+                  </div>
+                </div>
+                <div class="form-field">
+                  <label for="prod-image">أو اختر صورة جاهزة</label>
+                  <select id="prod-image">
+                    <option value="">بدون صورة (لوجو المحل)</option>
+                    <option value="/assets/img/showcase-nuts.webp">صورة المكسرات والتمور</option>
+                    <option value="/assets/img/showcase-grains.webp">صورة البقوليات والحبوب</option>
+                    <option value="/assets/img/showcase-spices.webp">صورة التوابل وبقالة الجلاء</option>
+                  </select>
+                </div>
+                <div class="admin-form-buttons">
+                  <button type="submit" class="btn btn-primary">حفظ المنتج</button>
+                  <button type="button" class="btn btn-outline" id="prod-cancel-btn" hidden>إلغاء التعديل</button>
+                </div>
+              </form>
+            </div>
+
+            <div class="surface-card">
+              <h3>رفع وتحديث جماعي بملف Excel / CSV</h3>
+              <p class="form-intro">صدّر المنتجات الحالية كملف CSV يفتح في Excel، عدّل الأسعار أو أضف أصناف جديدة، ثم ارفعه هنا للتحديث الفوري.</p>
+              <div class="admin-form-buttons" style="margin-bottom:0.75rem">
+                <button type="button" class="btn btn-outline btn-sm" id="prod-export-csv-btn">⬇️ تحميل ملف CSV / Excel</button>
+              </div>
+              <div class="form-field">
+                <label for="prod-import-csv-file">استيراد ملف CSV (الأعمدة: الاسم، القسم، الوحدة، السعر، الحالة، الوصف)</label>
+                <input type="file" id="prod-import-csv-file" accept=".csv,text/csv">
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div class="surface-card" style="margin-bottom:1rem">
+              <div class="admin-panel-head" style="margin-bottom:0.75rem">
+                <h2 style="margin:0">قائمة المنتجات والبحث الذكي</h2>
+                <span class="admin-branch-badge" id="admin-products-count-badge">0 منتج</span>
+              </div>
+              <div class="form-field" style="margin-bottom:0.65rem">
+                <label for="admin-products-search" class="sr-only">بحث ذكي في المنتجات</label>
+                <input
+                  type="search"
+                  id="admin-products-search"
+                  placeholder="🔍 بحث ذكي بالكلمة الأقرب (مثلاً: كجو، فزدق، عدس، محمس...)"
+                  autocomplete="off"
+                >
+              </div>
+              <div class="admin-row-2" style="margin-bottom:0.75rem">
+                <select id="admin-products-cat-filter" class="admin-note-input" aria-label="تصفية حسب القسم">
+                  <option value="all">كل الأقسام</option>
+                </select>
+                <select id="admin-products-status-filter" class="admin-note-input" aria-label="تصفية حسب الحالة">
+                  <option value="all">كل الحالات</option>
+                  <option value="available">متوفر</option>
+                  <option value="out_of_stock">نفذت الكمية</option>
+                  <option value="paused">معلّق للتحديث</option>
+                  <option value="hidden">مخفي</option>
+                </select>
+              </div>
+
+              <div class="admin-bulk-bar" id="products-bulk-bar">
+                <label class="admin-check-row" style="font-size:0.84rem">
+                  <input type="checkbox" id="prod-select-all">
+                  <span>تحديد الكل (<span id="prod-selected-count">0</span>)</span>
+                </label>
+                <div class="admin-bulk-actions">
+                  <button type="button" class="btn btn-whatsapp btn-sm" data-bulk-status="available">متوفر</button>
+                  <button type="button" class="btn btn-gold btn-sm" data-bulk-status="paused">تعليق للتحديث</button>
+                  <button type="button" class="btn btn-outline btn-sm" data-bulk-status="out_of_stock">نفذت الكمية</button>
+                  <button type="button" class="btn btn-outline btn-sm" data-bulk-status="hidden">إخفاء</button>
+                  <button type="button" class="btn btn-danger btn-sm" id="prod-bulk-delete-btn">حذف المحدد</button>
+                </div>
+              </div>
+            </div>
+
+            <div id="products-admin-list" class="admin-items-stack"></div>
+          </div>
+        </div>
+      </div>
+
       <!-- Tab 2: Offers -->
       <div class="admin-panel" id="panel-offers" role="tabpanel" hidden>
         <div class="admin-split-grid">
@@ -185,8 +335,20 @@ export function renderAdminPage({ mode = 'admin' } = {}) {
                 <span>إنهاء العرض فورًا (نفذت الكمية / العرض خلص)</span>
               </label>
               <div class="form-field">
-                <label for="offer-price">السعر / نسبة الخصم (اختياري)</label>
+                <label for="offer-price">السعر / نسبة الخصم (نص للعرض — اختياري)</label>
                 <input type="text" id="offer-price" name="price" placeholder="مثال: خصم 15% في الفرع">
+              </div>
+              <div class="admin-row-2">
+                <div class="form-field">
+                  <label for="offer-linkedProductId">ربط العرض بمنتج (تزامن تلقائي — اختياري)</label>
+                  <select id="offer-linkedProductId" name="linkedProductId">
+                    <option value="">عرض عام (غير مربوط بمنتج واحد)</option>
+                  </select>
+                </div>
+                <div class="form-field">
+                  <label for="offer-offerPrice">سعر العرض للمنتج بالجنيه (اختياري)</label>
+                  <input type="number" id="offer-offerPrice" name="offerPrice" step="0.5" min="0" placeholder="مثال: 610">
+                </div>
               </div>
               <div class="form-field">
                 <label for="offer-image-file">رفع صورة للعرض من التليفون أو الجهاز (اختياري)</label>
@@ -372,6 +534,58 @@ export function renderAdminPage({ mode = 'admin' } = {}) {
         </div>
 
         <div class="surface-card" style="margin-top:1.5rem">
+          <h2>🔒 وضع الصيانة وقفل الصفحات (قفل الموقع بالكامل أو صفحة صفحة)</h2>
+          <p class="form-intro">
+            تقدر تقفل الموقع كله مؤقتًا، أو تقفل صفحات معينة بس أثناء تعديل الأسعار (ولوحة التحكم وبوابة المطور يفضلوا شغالين دايمًا).
+          </p>
+          <form id="admin-maintenance-form" class="complaints-form">
+            <label class="admin-check-row">
+              <input type="checkbox" id="maint-siteClosed">
+              <span>قفل الموقع بالكامل مؤقتًا (وضع الصيانة الشامل)</span>
+            </label>
+
+            <div class="form-field">
+              <label>أو حدّد صفحات معينة لقفلها مؤقتًا فقط:</label>
+              <div class="admin-page-locks-grid">
+                <label class="admin-check-row"><input type="checkbox" name="closedPages" value="products"><span>المنتجات والأسعار (/products)</span></label>
+                <label class="admin-check-row"><input type="checkbox" name="closedPages" value="offers"><span>العروض (/offers)</span></label>
+                <label class="admin-check-row"><input type="checkbox" name="closedPages" value="categories"><span>الأقسام (/categories)</span></label>
+                <label class="admin-check-row"><input type="checkbox" name="closedPages" value="faq"><span>الأسئلة الشائعة (/faq)</span></label>
+                <label class="admin-check-row"><input type="checkbox" name="closedPages" value="complaints"><span>الشكاوى (/complaints)</span></label>
+                <label class="admin-check-row"><input type="checkbox" name="closedPages" value="contact"><span>اتصل بنا (/contact)</span></label>
+              </div>
+            </div>
+
+            <div class="form-field">
+              <label for="maint-preset">اختر سبب / رسالة القفل (أو اكتب جملة مخصصة)</label>
+              <select id="maint-preset">
+                <option value="prices">تحديث الأسعار والمنتجات</option>
+                <option value="maintenance">الموقع تحت الصيانة</option>
+                <option value="offers_prep">تجهيز عروض وتخفيضات جديدة</option>
+                <option value="inventory">جرد وتحديث المخزون</option>
+                <option value="custom">كتابة عنوان وجملة مخصصة بنفسي</option>
+              </select>
+            </div>
+
+            <div class="form-field">
+              <label for="maint-title">عنوان شاشة القفل</label>
+              <input type="text" id="maint-title" placeholder="مثال: الموقع تحت الصيانة مؤقتًا">
+            </div>
+
+            <div class="form-field">
+              <label for="maint-message">الجملة / الرسالة التي تظهر للعميل أثناء القفل</label>
+              <textarea id="maint-message" rows="2" placeholder="جاري تحديث الأسعار والمنتجات الآن — نعود خلال دقائق، وفرعنا مفتوح كالمعتاد في كفر صقر."></textarea>
+              <span class="field-hint">يظهر تلقائيًا مع الرسالة عنوان المحل + الخريطة + زر فتح خرائط جوجل + الاتصال والواتساب.</span>
+            </div>
+
+            <div class="admin-form-buttons">
+              <button type="submit" class="btn btn-primary">حفظ حالة الصيانة وتحديث الموقع</button>
+              <button type="button" class="btn btn-whatsapp" id="maint-open-all-btn">فتح كل الصفحات والموقع</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="surface-card" style="margin-top:1.5rem">
           <h2>🔔 تنبيهات وإشعارات الشكاوى الجديدة (موبايل + إيميل)</h2>
           <p class="form-intro">
             علشان تعرف فورًا أول ما عميل يبعت شكوى جديدة حتى لو المتصفح مقفول، فعّل أي وسيلة من دول (كلهم مجانيين 100%):
@@ -512,6 +726,7 @@ export function renderAdminPage({ mode = 'admin' } = {}) {
     </div>
   </footer>
 
+  <script src="/assets/js/arabic-search.js" defer></script>
   <script src="/assets/js/admin.js" defer></script>
 </body>
 </html>

@@ -4,6 +4,7 @@
  */
 const ALLOWED = {
   'offers.json': 'offers',
+  'products.json': 'products',
   'categories.json': 'categories',
   'faq.json': 'faq',
   'settings.json': 'settings',

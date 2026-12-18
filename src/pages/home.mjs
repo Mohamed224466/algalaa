@@ -9,7 +9,7 @@ import {
 } from '../templates/components.mjs';
 import { renderLayout } from '../templates/layout.mjs';
 
-export function renderHomePage({ categories, offers }) {
+export function renderHomePage({ categories, products = [], offers }) {
   const todayIso = getTodayIsoEgypt();
   const prioritizedOffers = [...offers]
     .sort((a, b) => {
@@ -55,8 +55,9 @@ export function renderHomePage({ categories, offers }) {
           </div>
 
           <div class="hero-quick-links">
-            <a href="/offers">تصفح العروض الشغالة ${icon('arrowLeft')}</a>
-            <a href="/categories">اكتشف كل الأقسام ${icon('arrowLeft')}</a>
+            <a href="/products">تصفح المنتجات والأسعار ${icon('arrowLeft')}</a>
+            <a href="/offers">العروض الشغالة ${icon('arrowLeft')}</a>
+            <a href="/categories">كل الأقسام ${icon('arrowLeft')}</a>
           </div>
         </div>
 
@@ -151,7 +152,7 @@ export function renderHomePage({ categories, offers }) {
       </div>
     </section>
 
-    <section class="section section-papyrus" aria-labelledby="home-categories-heading">
+    <section class="section section-papyrus" aria-labelledby="home-categories-heading" data-home-section="categories">
       <div class="container">
         <div class="section-head">
           <span class="section-kicker">كل احتياجاتك في مكان واحد</span>
@@ -170,7 +171,24 @@ export function renderHomePage({ categories, offers }) {
       </div>
     </section>
 
-    <section class="section" aria-labelledby="home-offers-heading">
+    <section class="section" aria-labelledby="home-products-heading" data-home-section="products">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-kicker">دليل الأسعار اليومي</span>
+          <h2 id="home-products-heading">مختارات المنتجات والأسعار</h2>
+          <p class="section-subtitle">تصفح أسعار المكسرات، البقوليات، التوابل المعلبة، والبقالة وجهّز ورقة مشترياتك قبل زيارة الفرع.</p>
+          <div class="pharaonic-divider" aria-hidden="true">${icon('pharaonicDivider')}</div>
+        </div>
+
+        <div class="products-grid" data-products-grid data-products-preview data-limit="6"></div>
+
+        <div class="section-foot">
+          <a class="btn btn-gold btn-lg" href="/products">عرض كل المنتجات وحاسبة المشتريات ${icon('arrowLeft')}</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-papyrus" aria-labelledby="home-offers-heading" data-home-section="offers">
       <div class="container">
         <div class="section-head">
           <span class="section-kicker">عروض وتخفيضات كفر صقر</span>
@@ -211,6 +229,6 @@ export function renderHomePage({ categories, offers }) {
     routePath: '/',
     activeKey: 'home',
     content,
-    pageScripts: ['/assets/js/offers.js'],
+    pageScripts: ['/assets/js/arabic-search.js', '/assets/js/products.js', '/assets/js/offers.js'],
   });
 }

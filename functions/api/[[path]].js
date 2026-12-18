@@ -529,6 +529,9 @@ export async function onRequest(context) {
   if (pathname === '/api/offers' && method === 'GET') {
     return jsonResponse(await loadDataWithStaticFallback(context, 'offers', 'offers.json'));
   }
+  if (pathname === '/api/products' && method === 'GET') {
+    return jsonResponse(await loadDataWithStaticFallback(context, 'products', 'products.json'));
+  }
   if (pathname === '/api/categories' && method === 'GET') {
     return jsonResponse(await loadDataWithStaticFallback(context, 'categories', 'categories.json'));
   }
@@ -697,23 +700,68 @@ export async function onRequest(context) {
 
     // Overview
     if (pathname === '/api/admin/overview' && method === 'GET') {
-      const [complaints, offersData, categoriesData, faqData, settingsData, notificationsData] =
-        await Promise.all([
-          readComplaintsWithImages(db),
-          loadDataWithStaticFallback(context, 'offers', 'offers.json'),
-          loadDataWithStaticFallback(context, 'categories', 'categories.json'),
-          loadDataWithStaticFallback(context, 'faq', 'faq.json'),
-          loadDataWithStaticFallback(context, 'settings', 'settings.json'),
-          getKv(db, 'notifications'),
-        ]);
+      const [
+        complaints,
+        offersData,
+        productsData,
+        categoriesData,
+        faqData,
+        settingsData,
+        notificationsData,
+      ] = await Promise.all([
+        readComplaintsWithImages(db),
+        loadDataWithStaticFallback(context, 'offers', 'offers.json'),
+        loadDataWithStaticFallback(context, 'products', 'products.json'),
+        loadDataWithStaticFallback(context, 'categories', 'categories.json'),
+        loadDataWithStaticFallback(context, 'faq', 'faq.json'),
+        loadDataWithStaticFallback(context, 'settings', 'settings.json'),
+        getKv(db, 'notifications'),
+      ]);
       return jsonResponse({
         complaints,
         offers: offersData.offers || [],
+        products: productsData.items || [],
         categories: categoriesData.items || [],
         faq: faqData.items || [],
         settings: settingsData || {},
         notifications: notificationsData || {},
       });
+    }
+
+    // Site Maintenance & Per-Page Locks
+    if (pathname === '/api/admin/maintenance' && method === 'PUT') {
+      const body = await readJson();
+      const current = await loadDataWithStaticFallback(context, 'settings', 'settings.json');
+      const allowedPages = ['products', 'offers', 'categories', 'faq', 'complaints', 'contact'];
+      const closedPages = Array.isArray(body.closedPages)
+        ? Array.from(new Set(body.closedPages.filter((p) => allowedPages.includes(p))))
+        : [];
+      const preset = ['prices', 'maintenance', 'offers_prep', 'inventory', 'custom'].includes(body.preset)
+        ? body.preset
+        : 'prices';
+      const title = String(body.title || current?.maintenance?.title || '').trim().slice(0, 140);
+      const message = String(
+        body.message ||
+          current?.maintenance?.message ||
+          'جاري تحديث الأسعار والمنتجات الآن — نعود خلال دقائق، وفرعنا مفتوح كالمعتاد في كفر صقر.'
+      )
+        .trim()
+        .slice(0, 400);
+      if (title.includes('عطارة') || message.includes('عطارة')) {
+        return jsonResponse({ error: 'ممنوع استخدام كلمة "عطارة".' }, 400);
+      }
+      const next = {
+        ...current,
+        maintenance: {
+          siteClosed: Boolean(body.siteClosed),
+          preset,
+          title,
+          message,
+          closedPages,
+        },
+      };
+      await setKv(db, 'settings', next);
+      return jsonResponse({ ok: true, maintenance: next.maintenance });
     }
 
     // Complaint Notification Settings (ntfy phone push, Telegram, Email)
@@ -880,6 +928,11 @@ export async function onRequest(context) {
           return jsonResponse({ error: err.message || 'تعذر حفظ صورة العرض.' }, 400);
         }
       }
+      const linkedProductId = body.linkedProductId ? String(body.linkedProductId).trim() : null;
+      const offerPriceNum =
+        body.offerPrice !== undefined && body.offerPrice !== null && String(body.offerPrice).trim() !== ''
+          ? Number(body.offerPrice)
+          : null;
       const offer = {
         id: makeSlugId('offer'),
         title,
@@ -891,6 +944,8 @@ export async function onRequest(context) {
         endedReason: soldOut ? 'sold_out' : null,
         status: soldOut ? 'ended' : computeOfferStatus({ startsAt, endsAt }),
         price: body.price ? String(body.price).trim() : null,
+        linkedProductId,
+        offerPrice: Number.isFinite(offerPriceNum) && offerPriceNum >= 0 ? offerPriceNum : null,
         image: finalImage,
       };
       data.offers = [offer, ...(data.offers || [])];
@@ -928,6 +983,18 @@ export async function onRequest(context) {
             return jsonResponse({ error: err.message || 'تعذر حفظ صورة العرض.' }, 400);
           }
         }
+        const linkedProductId =
+          body.linkedProductId !== undefined
+            ? body.linkedProductId
+              ? String(body.linkedProductId).trim()
+              : null
+            : data.offers[idx].linkedProductId || null;
+        const offerPriceRaw =
+          body.offerPrice !== undefined ? body.offerPrice : data.offers[idx].offerPrice;
+        const offerPriceNum =
+          offerPriceRaw !== undefined && offerPriceRaw !== null && String(offerPriceRaw).trim() !== ''
+            ? Number(offerPriceRaw)
+            : null;
         data.offers[idx] = {
           id: targetId,
           title,
@@ -939,6 +1006,8 @@ export async function onRequest(context) {
           endedReason: soldOut ? 'sold_out' : null,
           status: soldOut ? 'ended' : computeOfferStatus({ startsAt, endsAt }),
           price: body.price ? String(body.price).trim() : null,
+          linkedProductId,
+          offerPrice: Number.isFinite(offerPriceNum) && offerPriceNum >= 0 ? offerPriceNum : null,
           image: finalImage,
         };
         await setKv(db, 'offers', data);
@@ -954,6 +1023,239 @@ export async function onRequest(context) {
         }
         data.offers.splice(idx, 1);
         await setKv(db, 'offers', data);
+        return jsonResponse({ ok: true });
+      }
+    }
+
+    // Helper: auto-end active offers linked to out-of-stock products
+    async function syncOutOfStockOffers(productIds) {
+      if (!productIds || productIds.length === 0) return;
+      const idSet = new Set(productIds);
+      const offersData = await loadDataWithStaticFallback(context, 'offers', 'offers.json');
+      let changed = false;
+      offersData.offers = (offersData.offers || []).map((o) => {
+        if (o.linkedProductId && idSet.has(o.linkedProductId) && o.status !== 'ended') {
+          changed = true;
+          return { ...o, soldOut: true, status: 'ended', endedReason: 'sold_out' };
+        }
+        return o;
+      });
+      if (changed) await setKv(db, 'offers', offersData);
+    }
+
+    // Products CRUD + Bulk Actions + CSV Import
+    const VALID_PRODUCT_STATUSES = ['available', 'out_of_stock', 'paused', 'hidden'];
+
+    if (pathname === '/api/admin/products' && method === 'POST') {
+      const body = await readJson();
+      const name = String(body.name || '').trim();
+      const categoryId = String(body.categoryId || 'grocery').trim();
+      const unit = String(body.unit || 'كيلو').trim();
+      const price = Number(body.price);
+      const wpRaw = body.wholesalePrice;
+      const wholesalePrice =
+        wpRaw !== undefined && wpRaw !== null && String(wpRaw).trim() !== '' ? Number(wpRaw) : null;
+      const status = VALID_PRODUCT_STATUSES.includes(body.status) ? body.status : 'available';
+      const description = String(body.description || '').trim();
+      const featured = Boolean(body.featured);
+
+      if (!name || !Number.isFinite(price) || price < 0) {
+        return jsonResponse({ error: 'اسم المنتج والسعر الصحيح مطلوبان.' }, 400);
+      }
+      if (name.includes('عطارة') || description.includes('عطارة')) {
+        return jsonResponse({ error: 'ممنوع استخدام كلمة "عطارة".' }, 400);
+      }
+      let finalImage = body.image ? String(body.image).trim() : null;
+      if (body.imageData) {
+        try {
+          const uploadedUrl = await saveOfferImageFromDataUrl(db, body.imageData);
+          if (uploadedUrl) finalImage = uploadedUrl;
+        } catch (err) {
+          return jsonResponse({ error: err.message || 'تعذر حفظ صورة المنتج.' }, 400);
+        }
+      }
+      const data = await loadDataWithStaticFallback(context, 'products', 'products.json');
+      const item = {
+        id: makeSlugId('prod'),
+        name,
+        categoryId,
+        unit,
+        price,
+        wholesalePrice: Number.isFinite(wholesalePrice) && wholesalePrice >= 0 ? wholesalePrice : null,
+        status,
+        description,
+        image: finalImage,
+        featured,
+      };
+      data.items = [item, ...(data.items || [])];
+      await setKv(db, 'products', data);
+      return jsonResponse({ ok: true, item }, 201);
+    }
+
+    if (pathname === '/api/admin/products/bulk' && method === 'POST') {
+      const body = await readJson();
+      const ids = Array.isArray(body.ids) ? body.ids.map(String) : [];
+      if (ids.length === 0) return jsonResponse({ error: 'اختر منتجًا واحدًا على الأقل.' }, 400);
+      const idSet = new Set(ids);
+      const data = await loadDataWithStaticFallback(context, 'products', 'products.json');
+
+      if (body.action === 'delete') {
+        const toRemove = (data.items || []).filter((p) => idSet.has(p.id));
+        for (const p of toRemove) {
+          if (p.image && p.image.startsWith('/api/offer-images/')) {
+            const imgId = p.image.split('/').pop();
+            if (imgId) await db.prepare(`DELETE FROM offer_images WHERE id = ?`).bind(imgId).run().catch(() => {});
+          }
+        }
+        data.items = (data.items || []).filter((p) => !idSet.has(p.id));
+        await setKv(db, 'products', data);
+        return jsonResponse({ ok: true, affected: toRemove.length });
+      }
+
+      if (body.action === 'status' && VALID_PRODUCT_STATUSES.includes(body.status)) {
+        let count = 0;
+        data.items = (data.items || []).map((p) => {
+          if (idSet.has(p.id)) {
+            count++;
+            return { ...p, status: body.status };
+          }
+          return p;
+        });
+        await setKv(db, 'products', data);
+        if (body.status === 'out_of_stock') {
+          await syncOutOfStockOffers(ids);
+        }
+        return jsonResponse({ ok: true, affected: count });
+      }
+
+      return jsonResponse({ error: 'إجراء جماعي غير صالح.' }, 400);
+    }
+
+    if (pathname === '/api/admin/products/import' && method === 'POST') {
+      const body = await readJson();
+      const rows = Array.isArray(body.items) ? body.items : [];
+      if (rows.length === 0) return jsonResponse({ error: 'لا توجد منتجات صالحة للاستيراد.' }, 400);
+      if (JSON.stringify(rows).includes('عطارة')) {
+        return jsonResponse({ error: 'الملف يحتوي على كلمة "عطارة" الممنوعة.' }, 400);
+      }
+      const data = await loadDataWithStaticFallback(context, 'products', 'products.json');
+      const existing = data.items || [];
+      let added = 0;
+      let updated = 0;
+      for (const r of rows) {
+        const name = String(r.name || '').trim();
+        const price = Number(r.price);
+        if (!name || !Number.isFinite(price) || price < 0) continue;
+        const unit = String(r.unit || 'كيلو').trim();
+        const categoryId = String(r.categoryId || 'grocery').trim();
+        const wp =
+          r.wholesalePrice !== undefined && r.wholesalePrice !== null && String(r.wholesalePrice).trim() !== ''
+            ? Number(r.wholesalePrice)
+            : null;
+        const status = VALID_PRODUCT_STATUSES.includes(r.status) ? r.status : 'available';
+        const description = String(r.description || '').trim();
+        const foundIdx = existing.findIndex((p) => p.name.trim() === name);
+        if (foundIdx !== -1) {
+          existing[foundIdx] = {
+            ...existing[foundIdx],
+            categoryId,
+            unit,
+            price,
+            wholesalePrice: Number.isFinite(wp) && wp >= 0 ? wp : existing[foundIdx].wholesalePrice,
+            status,
+            description: description || existing[foundIdx].description,
+          };
+          updated++;
+        } else {
+          existing.unshift({
+            id: makeSlugId('prod'),
+            name,
+            categoryId,
+            unit,
+            price,
+            wholesalePrice: Number.isFinite(wp) && wp >= 0 ? wp : null,
+            status,
+            description,
+            image: null,
+            featured: false,
+          });
+          added++;
+        }
+      }
+      data.items = existing;
+      await setKv(db, 'products', data);
+      return jsonResponse({ ok: true, added, updated });
+    }
+
+    const prodMatch = pathname.match(/^\/api\/admin\/products\/([^/]+)$/);
+    if (prodMatch) {
+      const targetId = decodeURIComponent(prodMatch[1]);
+      const data = await loadDataWithStaticFallback(context, 'products', 'products.json');
+      const idx = (data.items || []).findIndex((p) => p.id === targetId);
+      if (idx === -1) return jsonResponse({ error: 'المنتج غير موجود.' }, 404);
+
+      if (method === 'PUT') {
+        const body = await readJson();
+        const cur = data.items[idx];
+        const name = body.name !== undefined ? String(body.name || '').trim() : cur.name;
+        const categoryId = body.categoryId !== undefined ? String(body.categoryId || '').trim() : cur.categoryId;
+        const unit = body.unit !== undefined ? String(body.unit || 'كيلو').trim() : cur.unit;
+        const price = body.price !== undefined ? Number(body.price) : cur.price;
+        const wpRaw = body.wholesalePrice !== undefined ? body.wholesalePrice : cur.wholesalePrice;
+        const wholesalePrice =
+          wpRaw !== undefined && wpRaw !== null && String(wpRaw).trim() !== '' ? Number(wpRaw) : null;
+        const status =
+          body.status !== undefined && VALID_PRODUCT_STATUSES.includes(body.status)
+            ? body.status
+            : cur.status;
+        const description =
+          body.description !== undefined ? String(body.description || '').trim() : cur.description || '';
+        const featured = body.featured !== undefined ? Boolean(body.featured) : Boolean(cur.featured);
+
+        if (!name || !Number.isFinite(price) || price < 0) {
+          return jsonResponse({ error: 'اسم المنتج والسعر الصحيح مطلوبان.' }, 400);
+        }
+        if (name.includes('عطارة') || description.includes('عطارة')) {
+          return jsonResponse({ error: 'ممنوع استخدام كلمة "عطارة".' }, 400);
+        }
+        let finalImage = body.image !== undefined ? (body.image ? String(body.image).trim() : null) : cur.image;
+        if (body.imageData) {
+          try {
+            const uploadedUrl = await saveOfferImageFromDataUrl(db, body.imageData);
+            if (uploadedUrl) finalImage = uploadedUrl;
+          } catch (err) {
+            return jsonResponse({ error: err.message || 'تعذر حفظ صورة المنتج.' }, 400);
+          }
+        }
+        data.items[idx] = {
+          id: targetId,
+          name,
+          categoryId,
+          unit,
+          price,
+          wholesalePrice: Number.isFinite(wholesalePrice) && wholesalePrice >= 0 ? wholesalePrice : null,
+          status,
+          description,
+          image: finalImage,
+          featured,
+        };
+        await setKv(db, 'products', data);
+        if (status === 'out_of_stock') {
+          await syncOutOfStockOffers([targetId]);
+        }
+        return jsonResponse({ ok: true, item: data.items[idx] });
+      }
+
+      if (method === 'DELETE') {
+        const oldImg = data.items[idx]?.image || '';
+        if (oldImg.startsWith('/api/offer-images/')) {
+          const oldImgId = oldImg.split('/').pop();
+          if (oldImgId) {
+            await db.prepare(`DELETE FROM offer_images WHERE id = ?`).bind(oldImgId).run().catch(() => {});
+          }
+        }
+        data.items.splice(idx, 1);
+        await setKv(db, 'products', data);
         return jsonResponse({ ok: true });
       }
     }

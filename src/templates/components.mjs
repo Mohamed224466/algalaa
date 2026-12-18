@@ -52,6 +52,8 @@ export function renderCategoryCard(item, { headingTag = 'h3', showLink = false }
   const safeId = escapeHtml(item.id);
   const safeName = escapeHtml(item.name);
   const safeDesc = escapeHtml(item.description);
+  const targetHref =
+    item.id === 'wholesale-retail' ? '/products' : `/products?category=${encodeURIComponent(item.id)}`;
 
   return `<article class="category-card" id="cat-${safeId}" data-category-id="${safeId}">
   <div class="category-card-head">
@@ -59,13 +61,9 @@ export function renderCategoryCard(item, { headingTag = 'h3', showLink = false }
     <${headingTag} class="category-title">${safeName}</${headingTag}>
   </div>
   <p class="category-desc">${safeDesc}</p>
-  ${
-    showLink
-      ? `<div class="category-actions">
-    <a class="text-link" href="/categories#cat-${safeId}">تفاصيل القسم ${icon('arrowLeft')}</a>
-  </div>`
-      : ''
-  }
+  <div class="category-actions">
+    <a class="text-link" href="${targetHref}" data-category-products-link>تصفح المنتجات والأسعار ${icon('arrowLeft')}</a>
+  </div>
 </article>`;
 }
 

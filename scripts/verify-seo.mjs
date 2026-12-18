@@ -6,6 +6,7 @@ const DIST = path.join(process.cwd(), 'dist');
 
 const PAGES = [
   { route: '/', file: 'index.html', expectedCanonical: 'https://algalaa.com/' },
+  { route: '/products', file: 'products/index.html', expectedCanonical: 'https://algalaa.com/products' },
   { route: '/offers', file: 'offers/index.html', expectedCanonical: 'https://algalaa.com/offers' },
   { route: '/categories', file: 'categories/index.html', expectedCanonical: 'https://algalaa.com/categories' },
   { route: '/faq', file: 'faq/index.html', expectedCanonical: 'https://algalaa.com/faq' },
