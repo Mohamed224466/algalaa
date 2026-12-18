@@ -861,6 +861,7 @@ export async function onRequest(context) {
         streetAddress: String(body.streetAddress || current.streetAddress || '').trim(),
         facebookHref: (primaryFb && primaryFb.url) || String(body.facebookHref || current.facebookHref || '').trim(),
         mapsUrl: String(body.mapsUrl || current.mapsUrl || '').trim(),
+        mapsEmbedUrl: String(body.mapsEmbedUrl || current.mapsEmbedUrl || '').trim(),
         socialLinks: nextSocialLinks.length > 0 ? nextSocialLinks : current.socialLinks,
         openingHoursDisplay: nextHours.length > 0 ? nextHours : current.openingHoursDisplay,
         branches: nextBranches.length > 0 ? nextBranches : current.branches,

@@ -235,12 +235,10 @@
     const waClean = normalizeEgyptIntl((s && s.whatsappNumber) || phoneDisplay);
     const addressFull =
       (s && s.addressFull) || 'الشرقية - كفر صقر - شارع الجلاء بجوار عمر أفندي';
-    const mapsUrl =
-      (s && s.mapsUrl) ||
-      'https://www.google.com/maps/search/?api=1&query=%D8%B4%D8%A7%D8%B1%D8%B9+%D8%A7%D9%84%D8%AC%D9%84%D8%A7%D8%A1+%D8%A8%D8%AC%D9%88%D8%A7%D8%B1+%D8%B9%D9%85%D8%B1+%D8%A3%D9%81%D9%86%D8%AF%D9%8A+%D9%83%D9%81%D8%B1+%D8%B5%D9%82%D8%B1+%D8%A7%D9%84%D8%B4%D8%B1%D9%82%D9%8A%D8%A9+%D9%85%D8%B5%D8%B1';
+    const mapsUrl = (s && s.mapsUrl) || 'https://maps.app.goo.gl/7o2EgbtqVnmgEjYi8';
     const mapsEmbedUrl =
       (s && s.mapsEmbedUrl) ||
-      'https://www.google.com/maps?q=%D8%B4%D8%A7%D8%B1%D8%B9+%D8%A7%D9%84%D8%AC%D9%84%D8%A7%D8%A1+%D8%A8%D8%AC%D9%88%D8%A7%D8%B1+%D8%B9%D9%85%D8%B1+%D8%A3%D9%81%D9%86%D8%AF%D9%8A+%D9%83%D9%81%D8%B1+%D8%B5%D9%82%D8%B1+%D8%A7%D9%84%D8%B4%D8%B1%D9%82%D9%8A%D8%A9&hl=ar&z=16&output=embed';
+      'https://www.google.com/maps?q=30.792941,31.627766&hl=ar&z=18&output=embed';
 
     const titleText =
       (m.title && m.title.trim()) ||
@@ -372,8 +370,15 @@
         }
 
         if (s.mapsUrl) {
-          document.querySelectorAll('a[href*="google.com/maps"]').forEach(function (a) {
-            a.href = s.mapsUrl;
+          document
+            .querySelectorAll('a[data-maps-link], a[href*="google.com/maps"], a[href*="maps.app.goo.gl"]')
+            .forEach(function (a) {
+              a.href = s.mapsUrl;
+            });
+        }
+        if (s.mapsEmbedUrl) {
+          document.querySelectorAll('iframe[data-maps-embed]').forEach(function (fr) {
+            if (fr.src !== s.mapsEmbedUrl) fr.src = s.mapsEmbedUrl;
           });
         }
 

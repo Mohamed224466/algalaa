@@ -45,6 +45,12 @@ export function buildLocalBusinessSchema() {
       addressRegion: SITE.address.addressRegion,
       addressCountry: SITE.address.addressCountry,
     },
+    geo: {
+      '@type': 'GeoCoordinates',
+      latitude: SITE.address.latitude,
+      longitude: SITE.address.longitude,
+    },
+    hasMap: SITE.address.mapsUrl,
     areaServed: [
       { '@type': 'City', name: 'كفر صقر' },
       { '@type': 'AdministrativeArea', name: 'الشرقية' },

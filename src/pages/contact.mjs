@@ -40,7 +40,7 @@ export function renderContactPage() {
       : `<article class="info-card">
             <h3>${icon('location')} العنوان</h3>
             <p class="contact-highlight">${escapeHtml(SITE.address.full)}</p>
-            <a class="btn btn-outline btn-sm" href="${SITE.address.mapsUrl}" target="_blank" rel="noopener noreferrer">
+            <a class="btn btn-outline btn-sm" href="${SITE.address.mapsUrl}" data-maps-link target="_blank" rel="noopener noreferrer">
               افتح الاتجاهات على خرائط جوجل ${icon('arrowLeft')}
             </a>
           </article>`;
@@ -105,6 +105,7 @@ export function renderContactPage() {
               <iframe
                 title="خريطة موقع مؤسسة الجلاء - شارع الجلاء بجوار عمر أفندي، كفر صقر، الشرقية"
                 src="${SITE.address.mapsEmbedUrl}"
+                data-maps-embed
                 width="600"
                 height="450"
                 loading="lazy"
@@ -113,7 +114,7 @@ export function renderContactPage() {
               ></iframe>
             </div>
             <div class="map-actions">
-              <a class="btn btn-primary" href="${SITE.address.mapsUrl}" target="_blank" rel="noopener noreferrer">
+              <a class="btn btn-primary" href="${SITE.address.mapsUrl}" data-maps-link target="_blank" rel="noopener noreferrer">
                 ${icon('location')}
                 <span>فتح في خرائط جوجل</span>
               </a>
