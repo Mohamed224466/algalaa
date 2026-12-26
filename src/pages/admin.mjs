@@ -648,11 +648,11 @@ export function renderAdminPage({ mode = 'admin' } = {}) {
 
       ${
         isDev
-          ? `<!-- Tab 6: Developer-Only Panel (Hook Media) -->
+          ? `<!-- Tab 6: Developer-Only Panel (Hook & Code) -->
       <div class="admin-panel" id="panel-developer" role="tabpanel" hidden>
         <div class="admin-split-grid">
           <div class="surface-card">
-            <h2>بيانات ورابط شركة التطوير (Hook Media)</h2>
+            <h2>بيانات ورابط شركة التطوير (Hook & Code)</h2>
             <p class="form-intro">تظهر هذه البيانات في فوتر كل صفحات الموقع ولوحة الإدارة ولا يراها حساب إدارة المحل.</p>
             <form id="dev-settings-form" class="complaints-form">
               <div class="form-field">

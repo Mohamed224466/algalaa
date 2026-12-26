@@ -322,7 +322,7 @@
     dashView.hidden = false;
     logoutBtn.hidden = false;
     if (roleBadgeEl) {
-      roleBadgeEl.textContent = isDevPortal ? 'صلاحية: المطور (Hook Media)' : 'صلاحية: إدارة المحل';
+      roleBadgeEl.textContent = isDevPortal ? 'صلاحية: المطور (Hook & Code)' : 'صلاحية: إدارة المحل';
       roleBadgeEl.hidden = false;
     }
     updateBrowserAlertButton();

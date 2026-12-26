@@ -396,8 +396,8 @@ async function handleApi(req, res, pathname) {
       const body = await readBodyJson(req);
       const current = await readDataFile('developer.json').catch(() => ({}));
       const next = {
-        name: String(body.name || current.name || 'Hook Media').trim(),
-        arabicName: String(body.arabicName || current.arabicName || 'هوك ميديا').trim(),
+        name: String(body.name || current.name || 'Hook & Code').trim(),
+        arabicName: String(body.arabicName || current.arabicName || 'هوك آند كود').trim(),
         facebookHref: String(body.facebookHref || current.facebookHref || '').trim(),
       };
       if (!next.name || !next.facebookHref) {

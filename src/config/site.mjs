@@ -3,7 +3,7 @@ import path from 'node:path';
 
 /**
  * الإعدادات والثوابت الأساسية لموقع مؤسسة الجلاء
- * بيانات شركة التطوير (Hook Media) ثابتة ضمن صلاحيات المطور فقط.
+ * بيانات شركة التطوير (Hook & Code) ثابتة ضمن صلاحيات المطور فقط.
  */
 function loadJsonSafe(filename) {
   try {
@@ -16,7 +16,7 @@ function loadJsonSafe(filename) {
 
 export const SITE = {
   domain: 'https://algalaa.com',
-  assetVersion: '20261218c',
+  assetVersion: '20261226a',
   name: 'مؤسسة الجلاء',
   tagline: 'جودة لما لها تاريخ',
   foundedYear: 1960,
@@ -67,8 +67,8 @@ export const SITE = {
 
   // Developer credit — developer-only, not editable by store admin
   developer: {
-    name: 'Hook Media',
-    arabicName: 'هوك ميديا',
+    name: 'Hook & Code',
+    arabicName: 'هوك آند كود',
     facebookHref: 'https://www.facebook.com/share/1EFYoF5zeJ/',
   },
 

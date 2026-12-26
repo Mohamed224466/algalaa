@@ -608,8 +608,8 @@ export async function onRequest(context) {
       const body = await readJson();
       const current = await loadDataWithStaticFallback(context, 'developer', 'developer.json');
       const next = {
-        name: String(body.name || current.name || 'Hook Media').trim(),
-        arabicName: String(body.arabicName || current.arabicName || 'هوك ميديا').trim(),
+        name: String(body.name || current.name || 'Hook & Code').trim(),
+        arabicName: String(body.arabicName || current.arabicName || 'هوك آند كود').trim(),
         facebookHref: String(body.facebookHref || current.facebookHref || '').trim(),
       };
       if (!next.name || !next.facebookHref) {
