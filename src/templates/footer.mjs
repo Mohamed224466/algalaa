@@ -92,8 +92,8 @@ export function renderFooter() {
             class="dev-logo-mark"
             src="/assets/img/hook-and-code-mark.webp"
             alt="لوجو ${escapeHtml(SITE.developer.name)}"
-            width="25"
-            height="22"
+            width="17"
+            height="15"
             loading="lazy"
             decoding="async"
           >

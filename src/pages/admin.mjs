@@ -719,8 +719,8 @@ export function renderAdminPage({ mode = 'admin' } = {}) {
             class="dev-logo-mark"
             src="/assets/img/hook-and-code-mark.webp"
             alt="لوجو ${escapeHtml(SITE.developer.name)}"
-            width="23"
-            height="20"
+            width="16"
+            height="14"
             loading="lazy"
             decoding="async"
           >
