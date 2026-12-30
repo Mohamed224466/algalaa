@@ -867,7 +867,10 @@
 }
 
 .dev-logo-mark {
-  color: var(--gold-bright);
+  height: 22px;
+  width: auto;
+  object-fit: contain;
+  display: block;
   flex-shrink: 0;
 }
 

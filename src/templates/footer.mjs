@@ -88,10 +88,15 @@ export function renderFooter() {
           rel="noopener noreferrer"
           aria-label="صفحة ${escapeHtml(SITE.developer.name)} (${escapeHtml(SITE.developer.arabicName)}) على فيسبوك"
         >
-          <svg class="dev-logo-mark" viewBox="0 0 24 24" width="18" height="18" fill="none" aria-hidden="true">
-            <rect x="1.5" y="1.5" width="21" height="21" rx="5.5" stroke="currentColor" stroke-width="1.8"/>
-            <path d="M7.5 6.5v11M16.5 6.5v7.5a3 3 0 0 1-3 3h-1.5M7.5 12h9" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
+          <img
+            class="dev-logo-mark"
+            src="/assets/img/hook-and-code-mark.webp"
+            alt="لوجو ${escapeHtml(SITE.developer.name)}"
+            width="25"
+            height="22"
+            loading="lazy"
+            decoding="async"
+          >
           <strong>${escapeHtml(SITE.developer.name)}</strong>
           <span class="dev-brand-ar">(${escapeHtml(SITE.developer.arabicName)})</span>
         </a>
