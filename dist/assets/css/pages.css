@@ -1457,3 +1457,621 @@
     color: #9a6b1f;
   }
 }
+
+/* =========================================================
+   Seasonal Occasion Ribbon, Hero Golden Sparkles & Welcome Card
+   ========================================================= */
+.occasion-ribbon {
+  background: linear-gradient(90deg, #1d1209 0%, #3a2410 50%, #1d1209 100%);
+  border-bottom: 1.5px solid rgba(210, 164, 76, 0.65);
+  color: #f8ecd0;
+  padding: 0.52rem 0;
+  font-size: 0.88rem;
+  position: relative;
+  z-index: 60;
+}
+
+.occasion-ribbon-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.occasion-ribbon-text {
+  font-weight: 700;
+  color: #f7df9e;
+  line-height: 1.45;
+}
+
+.occasion-ribbon-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.occasion-ribbon-cta {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.25rem 0.78rem;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #e7c270 0%, #c6943c 100%);
+  color: #170f09;
+  font-weight: 700;
+  font-size: 0.82rem;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.occasion-ribbon-replay {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.24rem 0.68rem;
+  border-radius: 999px;
+  background: rgba(255, 229, 153, 0.12);
+  border: 1px solid rgba(235, 195, 108, 0.5);
+  color: #ffe599;
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.16s ease, transform 0.16s ease;
+}
+
+.occasion-ribbon-replay:hover {
+  background: rgba(255, 229, 153, 0.24);
+  transform: translateY(-1px);
+}
+
+.occasion-ribbon-close {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(230, 193, 115, 0.35);
+  color: #f7df9e;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  cursor: pointer;
+  line-height: 1;
+  font-size: 1rem;
+}
+
+.hero-occasion-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.28rem 0.85rem;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(210, 164, 76, 0.24), rgba(230, 193, 115, 0.14));
+  border: 1px solid rgba(230, 193, 115, 0.72);
+  color: #ffe299;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.hero-sparkles {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.hero-sparkle {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff3c7 0%, #e5be6d 55%, rgba(210, 164, 76, 0) 100%);
+  box-shadow: 0 0 10px rgba(230, 193, 115, 0.7);
+  opacity: 0;
+  animation: algalaaSparkle 4s ease-in-out infinite;
+}
+
+@keyframes algalaaSparkle {
+  0%, 100% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.6);
+  }
+  50% {
+    opacity: 0.85;
+    transform: translateY(-10px) scale(1.15);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-sparkle {
+    animation: none;
+    opacity: 0.45;
+  }
+}
+
+.occasion-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1500;
+  background: rgba(14, 9, 5, 0.76);
+  backdrop-filter: blur(4px);
+  display: grid;
+  place-items: center;
+  padding: 1.25rem;
+}
+
+.occasion-modal-card {
+  position: relative;
+  width: 100%;
+  max-width: 470px;
+  background: radial-gradient(circle at top, #2c1c10 0%, #170f09 100%);
+  border: 1.5px solid #d2a44c;
+  border-radius: 20px;
+  padding: 2rem 1.5rem 1.65rem;
+  text-align: center;
+  color: #f5ebd6;
+  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.55);
+}
+
+.occasion-modal-x {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(230, 193, 115, 0.4);
+  color: #f7df9e;
+  font-size: 1.25rem;
+  cursor: pointer;
+  line-height: 1;
+}
+
+.occasion-modal-logo {
+  margin: 0 auto 0.75rem;
+  display: block;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px rgba(210, 164, 76, 0.65);
+}
+
+.occasion-modal-tag {
+  display: inline-block;
+  margin-bottom: 0.65rem;
+  padding: 0.24rem 0.85rem;
+  border-radius: 999px;
+  background: rgba(210, 164, 76, 0.16);
+  border: 1px solid rgba(210, 164, 76, 0.5);
+  color: #f7df9e;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.occasion-modal-card h2 {
+  margin: 0 0 0.65rem;
+  font-family: var(--font-display);
+  font-size: 1.4rem;
+  color: #ffe299;
+}
+
+.occasion-modal-body {
+  margin: 0 0 1.35rem;
+  font-size: 0.94rem;
+  line-height: 1.72;
+  color: rgba(245, 235, 214, 0.9);
+}
+
+.occasion-modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.65rem;
+}
+
+/* =========================================================
+   MBC-Style Floating Celebration Overlay (Plays on Reload & Auto-Hides)
+   ========================================================= */
+.festive-fx-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  pointer-events: none;
+  overflow: hidden;
+  transition: opacity 1s ease;
+}
+
+.festive-fx-overlay.is-leaving {
+  opacity: 0;
+}
+
+.fx-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.fx-prop {
+  position: absolute;
+  top: -8px;
+  transform-origin: top center;
+  filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.35));
+  animation: fxPropDropIn 0.85s cubic-bezier(0.22, 1.25, 0.36, 1) forwards,
+    fxPropSway 3.1s ease-in-out 0.85s infinite alternate;
+  transition: transform 0.9s ease, opacity 0.85s ease;
+}
+
+.fx-prop-right {
+  right: max(12px, 3vw);
+}
+
+.fx-prop-left {
+  left: max(12px, 3vw);
+  animation-delay: 0.14s, 1s;
+}
+
+.festive-fx-overlay.is-eid .fx-prop {
+  top: auto;
+  bottom: -24px;
+  transform-origin: bottom center;
+  animation: fxBalloonRise 5.4s cubic-bezier(0.22, 0.8, 0.36, 1) forwards;
+}
+
+.festive-fx-overlay.is-leaving .fx-prop {
+  transform: translateY(-120%) scale(0.92);
+  opacity: 0;
+}
+
+.fx-bumper {
+  position: absolute;
+  top: clamp(132px, 17vh, 168px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.85rem;
+  max-width: min(92vw, 540px);
+  padding: 0.8rem 1.35rem 0.8rem 1.55rem;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(26, 15, 7, 0.92) 0%, rgba(56, 33, 14, 0.94) 55%, rgba(23, 13, 6, 0.94) 100%);
+  border: 1.5px solid rgba(235, 195, 108, 0.85);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.42), 0 0 28px rgba(230, 193, 115, 0.32);
+  backdrop-filter: blur(8px);
+  overflow: hidden;
+  animation: fxBumperIn 0.85s cubic-bezier(0.18, 1.32, 0.32, 1) forwards;
+  transition: transform 0.9s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.85s ease;
+}
+
+.fx-bumper::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 20%, rgba(255, 238, 180, 0.32) 50%, transparent 80%);
+  transform: translateX(120%);
+  animation: fxBumperSheen 2.1s ease-in-out 0.7s 2;
+}
+
+.festive-fx-overlay.is-leaving .fx-bumper {
+  transform: translateX(-50%) translateY(-48px) scale(0.92);
+  opacity: 0;
+}
+
+.fx-bumper-logo {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  box-shadow: 0 0 0 2px rgba(235, 195, 108, 0.78);
+}
+
+.fx-bumper-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.14rem;
+  text-align: right;
+  min-width: 0;
+}
+
+.fx-bumper-title {
+  font-family: var(--font-display);
+  font-size: clamp(0.98rem, 2.2vw, 1.24rem);
+  font-weight: 800;
+  color: #ffe599;
+  line-height: 1.25;
+  text-shadow: 0 2px 12px rgba(230, 180, 70, 0.4);
+}
+
+.fx-bumper-sub {
+  font-size: clamp(0.74rem, 1.6vw, 0.84rem);
+  color: rgba(249, 239, 214, 0.88);
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+@keyframes fxPropDropIn {
+  0% {
+    transform: translateY(-110%) rotate(-5deg);
+    opacity: 0;
+  }
+  100% {
+    transform: translateY(0) rotate(2deg);
+    opacity: 1;
+  }
+}
+
+@keyframes fxPropSway {
+  0% {
+    transform: rotate(-4deg);
+  }
+  100% {
+    transform: rotate(4deg);
+  }
+}
+
+@keyframes fxBalloonRise {
+  0% {
+    transform: translateY(40vh) rotate(-4deg);
+    opacity: 0;
+  }
+  18% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-105vh) rotate(5deg);
+    opacity: 0;
+  }
+}
+
+@keyframes fxBumperIn {
+  0% {
+    transform: translateX(-50%) translateY(-54px) scale(0.8);
+    opacity: 0;
+  }
+  100% {
+    transform: translateX(-50%) translateY(0) scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes fxBumperSheen {
+  0% {
+    transform: translateX(120%);
+  }
+  100% {
+    transform: translateX(-140%);
+  }
+}
+
+/* ---- MBC Fananees-Style 3D Modeled 2027 Algalaa Seeds Tower ---- */
+.fx-tower-stage {
+  position: absolute;
+  bottom: 14px;
+  left: clamp(14px, 3.2vw, 48px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transform-origin: bottom center;
+  animation: fxTowerPopIn 0.95s cubic-bezier(0.18, 1.32, 0.32, 1) forwards;
+  transition: transform 0.9s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.85s ease;
+}
+
+.festive-fx-overlay.is-leaving .fx-tower-stage {
+  transform: translateY(115%) scale(0.84) rotate(-6deg);
+  opacity: 0;
+}
+
+.fx-tower-rays {
+  position: absolute;
+  width: 340px;
+  height: 340px;
+  top: 50%;
+  left: 50%;
+  margin: -170px 0 0 -170px;
+  border-radius: 50%;
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(255, 224, 130, 0.22) 0deg 10deg,
+    rgba(255, 224, 130, 0) 10deg 28deg
+  );
+  -webkit-mask-image: radial-gradient(circle, rgba(0, 0, 0, 0.9) 18%, rgba(0, 0, 0, 0) 70%);
+  mask-image: radial-gradient(circle, rgba(0, 0, 0, 0.9) 18%, rgba(0, 0, 0, 0) 70%);
+  animation: fxRaysSpin 16s linear infinite;
+  z-index: 0;
+}
+
+.fx-tower-glow {
+  position: absolute;
+  inset: 6% -14% -4%;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(255, 215, 110, 0.52) 0%,
+    rgba(210, 155, 55, 0.24) 45%,
+    rgba(210, 155, 55, 0) 74%
+  );
+  filter: blur(18px);
+  animation: fxTowerGlowPulse 2.1s ease-in-out infinite alternate;
+  z-index: 0;
+}
+
+.fx-tower-figure {
+  position: relative;
+  z-index: 2;
+  animation: fxTowerBreathe 2.6s ease-in-out 0.9s infinite alternate;
+}
+
+.fx-tower-img {
+  position: relative;
+  z-index: 1;
+  width: clamp(190px, 20vw, 270px);
+  height: auto;
+  display: block;
+  filter: drop-shadow(0 22px 32px rgba(0, 0, 0, 0.55))
+    drop-shadow(0 0 18px rgba(255, 218, 115, 0.34));
+}
+
+.fx-tower-bulb-glow {
+  position: absolute;
+  z-index: 3;
+  width: 28px;
+  height: 28px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(255, 253, 232, 0.95) 0%,
+    rgba(255, 224, 128, 0.65) 38%,
+    rgba(255, 200, 75, 0) 74%
+  );
+  mix-blend-mode: screen;
+  animation: fxBulbTwinkle 1.45s ease-in-out infinite alternate;
+}
+
+.fx-tower-glint {
+  position: absolute;
+  z-index: 4;
+  width: 22px;
+  height: 22px;
+  transform: translate(-50%, -50%) scale(0);
+  background: radial-gradient(circle, #ffffff 0%, rgba(255, 240, 175, 0.85) 30%, rgba(255, 240, 175, 0) 70%);
+  clip-path: polygon(
+    50% 0%,
+    60% 40%,
+    100% 50%,
+    60% 60%,
+    50% 100%,
+    40% 60%,
+    0% 50%,
+    40% 40%
+  );
+  animation: fxStarGlint 1.85s ease-in-out infinite;
+}
+
+.fx-tower-caption {
+  position: relative;
+  z-index: 3;
+  margin-top: -10px;
+  padding: 0.28rem 0.95rem;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(26, 15, 7, 0.94), rgba(56, 33, 14, 0.96));
+  border: 1.5px solid rgba(235, 195, 108, 0.88);
+  color: #ffe599;
+  font-family: var(--font-display);
+  font-size: 0.86rem;
+  font-weight: 800;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.42);
+  white-space: nowrap;
+}
+
+@keyframes fxTowerPopIn {
+  0% {
+    transform: translateY(115%) scale(0.76);
+    opacity: 0;
+  }
+  65% {
+    transform: translateY(-12px) scale(1.04);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes fxTowerBreathe {
+  0% {
+    transform: translateY(0) scale(1);
+  }
+  100% {
+    transform: translateY(-9px) scale(1.022);
+  }
+}
+
+@keyframes fxRaysSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes fxBulbTwinkle {
+  0% {
+    opacity: 0.45;
+    transform: translate(-50%, -50%) scale(0.82);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.38);
+  }
+}
+
+@keyframes fxStarGlint {
+  0%, 100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.2) rotate(0deg);
+  }
+  45% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.25) rotate(45deg);
+  }
+  65% {
+    opacity: 0.25;
+    transform: translate(-50%, -50%) scale(0.6) rotate(90deg);
+  }
+}
+
+@keyframes fxTowerGlowPulse {
+  0% {
+    opacity: 0.65;
+    transform: scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+}
+
+@media (max-width: 640px) {
+  .fx-prop svg {
+    width: 72px;
+    height: auto;
+  }
+
+  .fx-tower-stage {
+    bottom: 10px;
+    left: 10px;
+  }
+
+  .fx-tower-rays {
+    width: 220px;
+    height: 220px;
+    margin: -110px 0 0 -110px;
+  }
+
+  .fx-tower-img {
+    width: 150px;
+  }
+
+  .fx-tower-bulb-glow {
+    width: 20px;
+    height: 20px;
+  }
+
+  .fx-tower-caption {
+    font-size: 0.74rem;
+    padding: 0.2rem 0.68rem;
+  }
+
+  .fx-bumper {
+    top: 124px;
+    padding: 0.65rem 1rem;
+    gap: 0.6rem;
+    border-radius: 18px;
+  }
+
+  .fx-bumper-logo {
+    width: 38px;
+    height: 38px;
+  }
+}

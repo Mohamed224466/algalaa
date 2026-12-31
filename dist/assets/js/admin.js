@@ -401,7 +401,11 @@
     document.getElementById('stat-total-complaints').textContent = String(state.complaints.length);
     const prodStatEl = document.getElementById('stat-products');
     if (prodStatEl) prodStatEl.textContent = String(state.products.length);
+    const prodBadgeEl = document.getElementById('tab-badge-products');
+    if (prodBadgeEl) prodBadgeEl.textContent = String(state.products.length);
     document.getElementById('stat-offers').textContent = String(state.offers.length);
+    const offersBadgeEl = document.getElementById('tab-badge-offers');
+    if (offersBadgeEl) offersBadgeEl.textContent = String(state.offers.length);
     document.getElementById('stat-categories').textContent = String(state.categories.length);
     document.getElementById('stat-faq').textContent = String(state.faq.length);
     document.getElementById('tab-badge-complaints').textContent = String(newCount);
@@ -1726,6 +1730,13 @@
     const row = document.createElement('div');
     row.className = 'admin-social-row';
 
+    const topRow = document.createElement('div');
+    topRow.className = 'admin-social-top';
+
+    const platWrap = document.createElement('div');
+    platWrap.className = 'admin-mini-field';
+    const platLbl = document.createElement('label');
+    platLbl.textContent = 'المنصة';
     const platSel = document.createElement('select');
     platSel.className = 'admin-note-input';
     platSel.setAttribute('data-social-platform', '');
@@ -1736,40 +1747,57 @@
       if ((item && item.platform) === p.value) opt.selected = true;
       platSel.appendChild(opt);
     });
+    platWrap.appendChild(platLbl);
+    platWrap.appendChild(platSel);
 
+    const labelWrap = document.createElement('div');
+    labelWrap.className = 'admin-mini-field';
+    const lblText = document.createElement('label');
+    lblText.textContent = 'الاسم الظاهر للعميل';
     const labelIn = document.createElement('input');
     labelIn.type = 'text';
     labelIn.className = 'admin-note-input';
-    labelIn.placeholder = 'اسم الرابط (مثال: إنستجرام)';
+    labelIn.placeholder = 'مثال: فيسبوك أو إنستجرام';
     labelIn.value = (item && item.label) || 'إنستجرام';
     labelIn.setAttribute('data-social-label', '');
+    labelWrap.appendChild(lblText);
+    labelWrap.appendChild(labelIn);
 
     platSel.addEventListener('change', function () {
       const found = SOCIAL_PLATFORMS.find(function (p) { return p.value === platSel.value; });
       if (found) labelIn.value = found.defaultLabel;
     });
 
-    const urlIn = document.createElement('input');
-    urlIn.type = 'url';
-    urlIn.dir = 'ltr';
-    urlIn.className = 'admin-note-input';
-    urlIn.placeholder = 'https://...';
-    urlIn.value = (item && item.url) || '';
-    urlIn.setAttribute('data-social-url', '');
-
     const delBtn = document.createElement('button');
     delBtn.type = 'button';
-    delBtn.className = 'btn btn-danger btn-sm';
+    delBtn.className = 'btn btn-danger btn-sm admin-row-remove-btn';
     delBtn.textContent = '×';
+    delBtn.title = 'حذف الرابط';
     delBtn.setAttribute('aria-label', 'حذف الرابط');
     delBtn.addEventListener('click', function () {
       row.remove();
     });
 
-    row.appendChild(platSel);
-    row.appendChild(labelIn);
-    row.appendChild(urlIn);
-    row.appendChild(delBtn);
+    topRow.appendChild(platWrap);
+    topRow.appendChild(labelWrap);
+    topRow.appendChild(delBtn);
+
+    const urlWrap = document.createElement('div');
+    urlWrap.className = 'admin-mini-field';
+    const urlLbl = document.createElement('label');
+    urlLbl.textContent = 'الرابط الكامل (URL)';
+    const urlIn = document.createElement('input');
+    urlIn.type = 'url';
+    urlIn.dir = 'ltr';
+    urlIn.className = 'admin-note-input';
+    urlIn.placeholder = 'https://www.facebook.com/...';
+    urlIn.value = (item && item.url) || '';
+    urlIn.setAttribute('data-social-url', '');
+    urlWrap.appendChild(urlLbl);
+    urlWrap.appendChild(urlIn);
+
+    row.appendChild(topRow);
+    row.appendChild(urlWrap);
     return row;
   }
 
@@ -1796,31 +1824,44 @@
     const row = document.createElement('div');
     row.className = 'admin-hours-row';
 
+    const daysWrap = document.createElement('div');
+    daysWrap.className = 'admin-mini-field';
+    const daysLbl = document.createElement('label');
+    daysLbl.textContent = 'الأيام';
     const daysIn = document.createElement('input');
     daysIn.type = 'text';
     daysIn.className = 'admin-note-input';
-    daysIn.placeholder = 'الأيام (مثال: السبت – الخميس)';
+    daysIn.placeholder = 'مثال: السبت – الخميس';
     daysIn.value = daysVal || '';
     daysIn.setAttribute('data-hours-days', '');
+    daysWrap.appendChild(daysLbl);
+    daysWrap.appendChild(daysIn);
 
+    const hoursWrap = document.createElement('div');
+    hoursWrap.className = 'admin-mini-field';
+    const hoursLbl = document.createElement('label');
+    hoursLbl.textContent = 'ساعات العمل';
     const hoursIn = document.createElement('input');
     hoursIn.type = 'text';
     hoursIn.className = 'admin-note-input';
-    hoursIn.placeholder = 'المواعيد (مثال: 9 ص – 11 م)';
+    hoursIn.placeholder = 'مثال: 9:00 صباحًا – 11:00 مساءً';
     hoursIn.value = hoursVal || '';
     hoursIn.setAttribute('data-hours-time', '');
+    hoursWrap.appendChild(hoursLbl);
+    hoursWrap.appendChild(hoursIn);
 
     const delBtn = document.createElement('button');
     delBtn.type = 'button';
-    delBtn.className = 'btn btn-danger btn-sm';
+    delBtn.className = 'btn btn-danger btn-sm admin-row-remove-btn';
     delBtn.textContent = '×';
+    delBtn.title = 'حذف الموعد';
     delBtn.setAttribute('aria-label', 'حذف الصف');
     delBtn.addEventListener('click', function () {
       row.remove();
     });
 
-    row.appendChild(daysIn);
-    row.appendChild(hoursIn);
+    row.appendChild(daysWrap);
+    row.appendChild(hoursWrap);
     row.appendChild(delBtn);
     return row;
   }
@@ -1842,8 +1883,29 @@
       });
   }
 
+  const branchEditIndexEl = document.getElementById('branch-edit-index');
+  const branchFormTitleEl = document.getElementById('branch-form-title');
+  const branchSubmitBtnEl = document.getElementById('branch-submit-btn');
+  const branchCancelBtnEl = document.getElementById('branch-cancel-btn');
+
+  function resetBranchForm() {
+    if (branchAddForm) branchAddForm.reset();
+    if (branchEditIndexEl) branchEditIndexEl.value = '';
+    if (branchFormTitleEl) branchFormTitleEl.textContent = '➕ إضافة فرع جديد';
+    if (branchSubmitBtnEl) branchSubmitBtnEl.textContent = 'إضافة الفرع وتحديث الموقع';
+    if (branchCancelBtnEl) branchCancelBtnEl.hidden = true;
+  }
+
+  if (branchCancelBtnEl) {
+    branchCancelBtnEl.addEventListener('click', resetBranchForm);
+  }
+
   function renderBranches() {
     const branches = (state.settings && state.settings.branches) || [];
+    const countBadge = document.getElementById('admin-branches-count-badge');
+    if (countBadge) {
+      countBadge.textContent = branches.length === 1 ? 'فرع واحد' : branches.length + ' فروع';
+    }
     branchesListEl.innerHTML = '';
     if (branches.length === 0) {
       branchesListEl.innerHTML = '<div class="empty-state">لا توجد فروع مضافة بعد.</div>';
@@ -1852,7 +1914,7 @@
 
     branches.forEach(function (branch, idx) {
       const card = document.createElement('article');
-      card.className = 'admin-item-card';
+      card.className = 'admin-branch-card' + (idx === 0 ? ' is-primary' : '');
 
       const top = document.createElement('div');
       top.className = 'admin-item-top';
@@ -1860,17 +1922,71 @@
       nameEl.className = 'admin-item-title';
       nameEl.textContent = branch.name;
       top.appendChild(nameEl);
+      if (idx === 0) {
+        const badge = document.createElement('span');
+        badge.className = 'admin-branch-badge';
+        badge.textContent = 'الفرع الرئيسي';
+        top.appendChild(badge);
+      }
       card.appendChild(top);
 
-      const desc = document.createElement('p');
-      desc.className = 'admin-item-body';
-      desc.style.marginBottom = '0.5rem';
-      desc.textContent = branch.address + (branch.phone ? '\nتليفون: ' + branch.phone : '');
-      card.appendChild(desc);
+      const metaList = document.createElement('div');
+      metaList.className = 'admin-branch-meta-list';
+
+      const addrRow = document.createElement('div');
+      addrRow.className = 'admin-branch-meta-row';
+      addrRow.textContent = '📍 ' + (branch.address || '');
+      metaList.appendChild(addrRow);
+
+      if (branch.phone) {
+        const phoneRow = document.createElement('div');
+        phoneRow.className = 'admin-branch-meta-row';
+        const phoneIcon = document.createTextNode('📞 ');
+        const bdi = document.createElement('bdi');
+        bdi.dir = 'ltr';
+        bdi.textContent = branch.phone;
+        phoneRow.appendChild(phoneIcon);
+        phoneRow.appendChild(bdi);
+        metaList.appendChild(phoneRow);
+      }
+
+      if (branch.mapsUrl) {
+        const mapRow = document.createElement('div');
+        mapRow.className = 'admin-branch-meta-row';
+        const mapA = document.createElement('a');
+        mapA.href = branch.mapsUrl;
+        mapA.target = '_blank';
+        mapA.rel = 'noopener noreferrer';
+        mapA.textContent = '🗺️ فتح الموقع على خرائط جوجل ↗';
+        mapA.style.color = '#875e1c';
+        mapA.style.fontWeight = '700';
+        mapRow.appendChild(mapA);
+        metaList.appendChild(mapRow);
+      }
+
+      card.appendChild(metaList);
+
+      const controls = document.createElement('div');
+      controls.className = 'admin-item-controls';
+
+      const editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.className = 'btn btn-outline btn-sm';
+      editBtn.textContent = 'تعديل الفرع';
+      editBtn.addEventListener('click', function () {
+        if (branchEditIndexEl) branchEditIndexEl.value = String(idx);
+        document.getElementById('branch-name').value = branch.name || '';
+        document.getElementById('branch-address').value = branch.address || '';
+        document.getElementById('branch-phone').value = branch.phone || '';
+        document.getElementById('branch-mapsUrl').value = branch.mapsUrl || '';
+        if (branchFormTitleEl) branchFormTitleEl.textContent = '✏️ تعديل: ' + branch.name;
+        if (branchSubmitBtnEl) branchSubmitBtnEl.textContent = 'حفظ تعديل الفرع';
+        if (branchCancelBtnEl) branchCancelBtnEl.hidden = false;
+        branchAddForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
+      controls.appendChild(editBtn);
 
       if (branches.length > 1) {
-        const controls = document.createElement('div');
-        controls.className = 'admin-item-controls';
         const delBtn = document.createElement('button');
         delBtn.type = 'button';
         delBtn.className = 'btn btn-danger btn-sm';
@@ -1885,6 +2001,7 @@
               method: 'PUT',
               body: JSON.stringify({ branches: nextBranches }),
             });
+            resetBranchForm();
             showToast('تم حذف الفرع وتحديث الموقع.');
             await loadAll();
           } catch (err) {
@@ -1892,9 +2009,9 @@
           }
         });
         controls.appendChild(delBtn);
-        card.appendChild(controls);
       }
 
+      card.appendChild(controls);
       branchesListEl.appendChild(card);
     });
   }
@@ -1970,21 +2087,39 @@
     if (!name || !address) return;
 
     const currentBranches = ((state.settings && state.settings.branches) || []).slice();
-    currentBranches.push({
-      id: 'branch-' + Date.now().toString(36),
-      name: name,
-      address: address,
-      phone: phone,
-      mapsUrl: mapsUrl,
-    });
+    const editIdxRaw = branchEditIndexEl ? branchEditIndexEl.value.trim() : '';
+    const isEditing = editIdxRaw !== '' && currentBranches[Number(editIdxRaw)];
+
+    if (isEditing) {
+      const idx = Number(editIdxRaw);
+      currentBranches[idx] = {
+        id: currentBranches[idx].id || 'branch-' + (idx + 1),
+        name: name,
+        address: address,
+        phone: phone,
+        mapsUrl: mapsUrl,
+      };
+    } else {
+      currentBranches.push({
+        id: 'branch-' + Date.now().toString(36),
+        name: name,
+        address: address,
+        phone: phone,
+        mapsUrl: mapsUrl,
+      });
+    }
 
     try {
       await api('/api/admin/settings', {
         method: 'PUT',
         body: JSON.stringify({ branches: currentBranches }),
       });
-      branchAddForm.reset();
-      showToast('تم إضافة الفرع وتحديث صفحة اتصل بنا ونموذج الشكاوى تلقائيًا.');
+      resetBranchForm();
+      showToast(
+        isEditing
+          ? 'تم حفظ تعديل الفرع وتحديث الموقع تلقائيًا.'
+          : 'تم إضافة الفرع وتحديث صفحة اتصل بنا ونموذج الشكاوى تلقائيًا.'
+      );
       await loadAll();
     } catch (err) {
       showToast(err.message, true);
@@ -2079,6 +2214,123 @@
       const compTab = document.querySelector('.admin-tab[data-tab="complaints"]');
       if (compTab) compTab.click();
       loadAll();
+    });
+  }
+
+  // ---- Seasonal Occasions Manager (2027 New Year, Ramadan, Eid, Custom) ----
+  const occForm = document.getElementById('admin-occasion-form');
+  const occThemeEl = document.getElementById('occ-theme');
+  const occEnabledEl = document.getElementById('occ-enabled');
+  const occOverlayFxEl = document.getElementById('occ-overlayFxEnabled');
+  const occBannerEl = document.getElementById('occ-bannerText');
+  const occBadgeEl = document.getElementById('occ-badgeText');
+  const occPopupEnabledEl = document.getElementById('occ-popupEnabled');
+  const occPopupTitleEl = document.getElementById('occ-popupTitle');
+  const occPopupBodyEl = document.getElementById('occ-popupBody');
+  const occCtaLabelEl = document.getElementById('occ-ctaLabel');
+  const occCtaHrefEl = document.getElementById('occ-ctaHref');
+  const occDisableBtn = document.getElementById('occ-disable-btn');
+
+  const OCCASION_PRESETS = {
+    new_year: {
+      bannerText: '✨ كل عام وأنتم بخير بمناسبة العام الجديد 2027 — 67 عامًا من الجودة والثقة في كفر صقر منذ 1960 ✨',
+      badgeText: 'عام جديد سعيد 2027 • 67 عامًا منذ 1960',
+      popupTitle: 'كل عام وأنتم بخير — عام جديد سعيد 2027',
+      popupBody: 'نستقبل معكم عام 2027 بكل حب وثقة، ونواصل رحلة 67 عامًا من الجودة والأصالة في كفر صقر منذ 1960. شرّفونا في فرعنا وتصفحوا أحدث العروض.',
+      ctaLabel: 'تصفح عروض 2027',
+      ctaHref: '/offers',
+    },
+    ramadan: {
+      bannerText: '🌙 رمضان كريم — ياميش ومكسرات وتمور رمضان الطازجة وصلت فرع مؤسسة الجلاء بكفر صقر 🌙',
+      badgeText: 'رمضان كريم • ياميش ومكسرات طازجة',
+      popupTitle: 'رمضان كريم من مؤسسة الجلاء',
+      popupBody: 'كل عام وأنتم بخير بمناسبة شهر رمضان المبارك — أجود التمور، الزبيب، قمر الدين، المكسرات المحمصة يوميًا، والبقوليات المنقاة متوفرة الآن في فرعنا بكفر صقر.',
+      ctaLabel: 'تصفح المنتجات والأسعار',
+      ctaHref: '/products',
+    },
+    eid: {
+      bannerText: '🎉 عيد سعيد — كل عام وأنتم بخير، مكسرات وتسالي العيد الطازجة متوفرة الآن في مؤسسة الجلاء 🎉',
+      badgeText: 'عيد سعيد • تسالي ومكسرات العيد',
+      popupTitle: 'عيد سعيد وكل عام وأنتم بخير',
+      popupBody: 'يسعدنا استقبالكم في فرع مؤسسة الجلاء بكفر صقر بأجود تشكيلة مكسرات محمصة يوميًا وتسالي الضيافة للعيد.',
+      ctaLabel: 'تصفح العروض',
+      ctaHref: '/offers',
+    },
+  };
+
+  if (occThemeEl) {
+    occThemeEl.addEventListener('change', function () {
+      const t = occThemeEl.value;
+      if (t === 'none') {
+        if (occEnabledEl) occEnabledEl.checked = false;
+        return;
+      }
+      if (occEnabledEl) occEnabledEl.checked = true;
+      const p = OCCASION_PRESETS[t];
+      if (p) {
+        if (occBannerEl) occBannerEl.value = p.bannerText;
+        if (occBadgeEl) occBadgeEl.value = p.badgeText;
+        if (occPopupTitleEl) occPopupTitleEl.value = p.popupTitle;
+        if (occPopupBodyEl) occPopupBodyEl.value = p.popupBody;
+        if (occCtaLabelEl) occCtaLabelEl.value = p.ctaLabel;
+        if (occCtaHrefEl) occCtaHrefEl.value = p.ctaHref;
+      }
+    });
+  }
+
+  function renderOccasion() {
+    const o = (state.settings && state.settings.occasion) || {};
+    if (occThemeEl) occThemeEl.value = o.theme || 'new_year';
+    if (occEnabledEl) occEnabledEl.checked = Boolean(o.enabled);
+    if (occOverlayFxEl) occOverlayFxEl.checked = o.overlayFxEnabled !== false;
+    if (occBannerEl) occBannerEl.value = o.bannerText || '';
+    if (occBadgeEl) occBadgeEl.value = o.badgeText || '';
+    if (occPopupEnabledEl) occPopupEnabledEl.checked = Boolean(o.popupEnabled);
+    if (occPopupTitleEl) occPopupTitleEl.value = o.popupTitle || '';
+    if (occPopupBodyEl) occPopupBodyEl.value = o.popupBody || '';
+    if (occCtaLabelEl) occCtaLabelEl.value = o.ctaLabel || '';
+    if (occCtaHrefEl) occCtaHrefEl.value = o.ctaHref || '/offers';
+  }
+
+  if (occForm) {
+    occForm.addEventListener('submit', async function (e) {
+      e.preventDefault();
+      try {
+        await api('/api/admin/occasion', {
+          method: 'PUT',
+          body: JSON.stringify({
+            theme: occThemeEl ? occThemeEl.value : 'new_year',
+            enabled: occEnabledEl ? occEnabledEl.checked : false,
+            overlayFxEnabled: occOverlayFxEl ? occOverlayFxEl.checked : true,
+            bannerText: occBannerEl ? occBannerEl.value.trim() : '',
+            badgeText: occBadgeEl ? occBadgeEl.value.trim() : '',
+            popupEnabled: occPopupEnabledEl ? occPopupEnabledEl.checked : false,
+            popupTitle: occPopupTitleEl ? occPopupTitleEl.value.trim() : '',
+            popupBody: occPopupBodyEl ? occPopupBodyEl.value.trim() : '',
+            ctaLabel: occCtaLabelEl ? occCtaLabelEl.value.trim() : '',
+            ctaHref: occCtaHrefEl ? occCtaHrefEl.value : '/offers',
+          }),
+        });
+        showToast('تم حفظ وتحديث أجواء المناسبة على الموقع فورًا.');
+        await loadAll();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+  }
+
+  if (occDisableBtn) {
+    occDisableBtn.addEventListener('click', async function () {
+      try {
+        await api('/api/admin/occasion', {
+          method: 'PUT',
+          body: JSON.stringify({ theme: 'none', enabled: false, popupEnabled: false }),
+        });
+        showToast('تم إيقاف المناسبة وعاد الموقع للوضع العادي.');
+        await loadAll();
+      } catch (err) {
+        showToast(err.message, true);
+      }
     });
   }
 
@@ -2309,10 +2561,32 @@
     });
   }
 
-  // ---- Tabs & Events ----
+  // ---- Sidebar Drawer & Tabs ----
+  const sidebarEl = document.getElementById('admin-sidebar');
+  const sidebarBackdrop = document.getElementById('admin-sidebar-backdrop');
+  const sidebarOpenBtn = document.getElementById('admin-sidebar-open');
+  const sidebarCloseBtn = document.getElementById('admin-sidebar-close');
+  const workspaceTitleEl = document.getElementById('admin-workspace-title');
+
+  function closeSidebarDrawer() {
+    if (sidebarEl) sidebarEl.classList.remove('is-open');
+    if (sidebarBackdrop) sidebarBackdrop.hidden = true;
+  }
+
+  if (sidebarOpenBtn) {
+    sidebarOpenBtn.addEventListener('click', function () {
+      if (sidebarEl) sidebarEl.classList.add('is-open');
+      if (sidebarBackdrop) sidebarBackdrop.hidden = false;
+    });
+  }
+  if (sidebarCloseBtn) sidebarCloseBtn.addEventListener('click', closeSidebarDrawer);
+  if (sidebarBackdrop) sidebarBackdrop.addEventListener('click', closeSidebarDrawer);
+
   document.querySelectorAll('.admin-tab').forEach(function (tab) {
     tab.addEventListener('click', function () {
       const key = tab.getAttribute('data-tab');
+      const titleText = tab.getAttribute('data-tab-title') || tab.textContent.trim();
+      if (workspaceTitleEl) workspaceTitleEl.textContent = titleText;
       document.querySelectorAll('.admin-tab').forEach(function (t) {
         const active = t === tab;
         t.classList.toggle('is-active', active);
@@ -2321,6 +2595,7 @@
       document.querySelectorAll('.admin-panel').forEach(function (panel) {
         panel.hidden = panel.id !== 'panel-' + key;
       });
+      closeSidebarDrawer();
     });
   });
 
@@ -2361,6 +2636,7 @@
     renderCategories();
     renderFaq();
     renderSettings();
+    renderOccasion();
     renderMaintenance();
     renderNotifications();
     renderDeveloper();

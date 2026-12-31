@@ -575,6 +575,36 @@ async function handleApi(req, res, pathname) {
       return sendJson(res, 200, { ok: true, maintenance: next.maintenance });
     }
 
+    // Seasonal Occasions (New Year 2027, Ramadan, Eid, Custom)
+    if (pathname === '/api/admin/occasion' && method === 'PUT') {
+      const body = await readBodyJson(req);
+      const current = await readDataFile('settings.json').catch(() => ({}));
+      const theme = ['new_year', 'ramadan', 'eid', 'custom', 'none'].includes(body.theme)
+        ? body.theme
+        : 'none';
+      const enabled = theme !== 'none' && Boolean(body.enabled);
+      const occ = {
+        enabled,
+        theme,
+        overlayFxEnabled: enabled && body.overlayFxEnabled !== false,
+        bannerText: String(body.bannerText || '').trim().slice(0, 260),
+        badgeText: String(body.badgeText || '').trim().slice(0, 120),
+        popupEnabled: enabled && Boolean(body.popupEnabled),
+        popupTitle: String(body.popupTitle || '').trim().slice(0, 140),
+        popupBody: String(body.popupBody || '').trim().slice(0, 420),
+        ctaLabel: String(body.ctaLabel || '').trim().slice(0, 60),
+        ctaHref: ['/offers', '/products', '/categories', '/contact'].includes(body.ctaHref)
+          ? body.ctaHref
+          : '/offers',
+      };
+      if (JSON.stringify(occ).includes('عطارة')) {
+        return sendJson(res, 400, { error: 'ممنوع استخدام كلمة "عطارة".' });
+      }
+      const next = { ...current, occasion: occ };
+      await writeDataFileAndRebuild('settings.json', next);
+      return sendJson(res, 200, { ok: true, occasion: next.occasion });
+    }
+
     // Settings, Opening Hours & Branches update (Developer link is NOT editable by admin)
     if (pathname === '/api/admin/settings' && method === 'PUT') {
       const body = await readBodyJson(req);
